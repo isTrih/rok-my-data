@@ -5,6 +5,8 @@ import type { TataPools } from "./tata";
 const FORM_KEY = "rok-my-data/form";
 const SNAPSHOT_KEY = "rok-my-data/snapshot";
 const CREATORS_KEY = "rok-my-data/creators";
+const TATA_RESULTS_KEY = "tata-my-data/results";
+const TATA_RESULT_TTL_MS = 3 * 60 * 1000;
 
 const scoped = (key: string, projectId: number) => projectId === 1 ? key : `${key}/project-${projectId}`;
 
@@ -53,14 +55,33 @@ export interface TataQueryCache {
   updatedAt: number;
 }
 export function loadTataQuery(key: string, activityPeriodId: number): TataQueryCache | null {
-  const all = read<TataQueryCache[]>("tata-my-data/results");
+  const all = read<TataQueryCache[]>(TATA_RESULTS_KEY);
   if (!Array.isArray(all)) return null;
-  return all.find(item => item?.key === key && item.activityPeriodId === activityPeriodId && Array.isArray(item.response?.videos?.data) && Array.isArray(item.response?.live_sessions?.data)) ?? null;
+  const latest = all[0];
+  const now = Date.now();
+  if (
+    !latest ||
+    !Number.isFinite(latest.updatedAt) ||
+    latest.updatedAt > now ||
+    now - latest.updatedAt >= TATA_RESULT_TTL_MS ||
+    !Array.isArray(latest.response?.videos?.data) ||
+    !Array.isArray(latest.response?.live_sessions?.data)
+  ) {
+    if (all.length) write(TATA_RESULTS_KEY, []);
+    return null;
+  }
+  // 收缩旧版本的多条记录，即使这次打开的期次与最新记录不同。
+  if (all.length > 1) write(TATA_RESULTS_KEY, [latest]);
+  return latest.key === key && latest.activityPeriodId === activityPeriodId ? latest : null;
 }
 export function saveTataQuery(value: TataQueryCache) {
-  const saved = read<TataQueryCache[]>("tata-my-data/results");
-  const all = Array.isArray(saved) ? saved : [];
-  write("tata-my-data/results", [value, ...all.filter(item => item?.key !== value.key || item.activityPeriodId !== value.activityPeriodId)].slice(0, 5));
+  const now = Date.now();
+  if (now - value.updatedAt >= TATA_RESULT_TTL_MS) return;
+  const saved = read<TataQueryCache[]>(TATA_RESULTS_KEY);
+  const latest = Array.isArray(saved) ? saved[0] : undefined;
+  // 其他标签页的旧查询可能晚一步完成活动汇总。
+  if (latest && latest.updatedAt <= now && latest.updatedAt > value.updatedAt) return;
+  write(TATA_RESULTS_KEY, [value]);
 }
 
 /** 成功查到的创作者按 key 去重，最近查询的排在前面。 */

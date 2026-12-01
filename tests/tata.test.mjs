@@ -130,15 +130,27 @@ test("act links accept only positive safe integer IDs", async () => {
   for (const value of ["", "?act=abc", "?act=1.5", "?act=-1", "?act=0", "?act=61x", "?act=9007199254740992"]) assert.equal(activityFromSearch(value), null);
 });
 
-test("query result cache is bounded and isolated by ID and period", async () => {
+test("Tata restores only the latest matching result for less than three minutes", async t => {
   const storage = await loadTs("../src/lib/storage.ts");
   const data = new Map();
   globalThis.localStorage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  const now = 1_800_000_000_000;
+  const clock = t.mock.method(Date, "now", () => now);
   const response = { videos: { data: [] }, live_sessions: { data: [] } };
-  for (let i = 0; i < 6; i++) storage.saveTataQuery({ key: "id", activityPeriodId: i, response, pools: null });
-  assert.equal(storage.loadTataQuery("id", 0), null);
-  assert.equal(storage.loadTataQuery("id", 5).activityPeriodId, 5);
-  assert.equal(storage.loadTataQuery("other", 5), null);
+  const old = { key: "id", activityPeriodId: 60, response, pools: null, updatedAt: now - 1 };
+  const latest = { ...old, activityPeriodId: 61, updatedAt: now };
+  data.set("tata-my-data/results", JSON.stringify([latest, old]));
+  assert.equal(storage.loadTataQuery("id", 60), null);
+  assert.deepEqual(JSON.parse(data.get("tata-my-data/results")), [latest]);
+
+  storage.saveTataQuery({ ...latest, key: "new-id" });
+  storage.saveTataQuery(old);
+  assert.equal(storage.loadTataQuery("id", 61), null);
+  clock.mock.mockImplementation(() => now + 179_999);
+  assert.equal(storage.loadTataQuery("new-id", 61)?.activityPeriodId, 61);
+  clock.mock.mockImplementation(() => now + 180_000);
+  assert.equal(storage.loadTataQuery("new-id", 61), null);
+  assert.deepEqual(JSON.parse(data.get("tata-my-data/results")), []);
   storage.savePeriods([{ project_id: 3, activity_period_id: 61 }], 3);
   assert.equal(storage.loadPeriods(3)[0].activity_period_id, 61);
   assert.equal(storage.loadPeriods(1).length, 0);
