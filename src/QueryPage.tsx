@@ -1,3 +1,4 @@
+import { SamoView } from "./components/SamoView";
 import { Unavailable } from "./components/Unavailable";
 import type { Project } from "./lib/projects";
 import { activityFromSearch } from "./lib/projects";
@@ -23,7 +24,8 @@ import { ResultView, type PoolTotals } from "./components/ResultView";
 type Phase = "idle" | "empty" | "result";
 
 export function QueryPage({ project }: { project: Project }) {
-  const isTata = project.id === 3;
+  const isTata = project.slug === "tata";
+  const isSamo = project.slug === "samo";
   const [periods, setPeriods] = useState<ProjectPeriod[]>(() => loadPeriods(project.id));
   const [activityPeriodId, setActivityPeriodId] = useState<number | null>(null);
   const [keyword, setKeyword] = useState("");
@@ -110,6 +112,12 @@ export function QueryPage({ project }: { project: Project }) {
         ?? next.lives.map(live => live.anchor_name).find(name => name?.trim());
       if (creatorName) setSavedCreators(saveCreator({ name: creatorName, key }, project.id));
 
+      if (isSamo) {
+        setResult(next);
+        setPhase("result");
+        return;
+      }
+
       // 首次查询没有缓存，按全 0 处理，因此任何数据都会触发增长反馈。
       const cachedSnapshot = loadSnapshot(key, activityPeriodId, project.id);
       const grownFields = diffSnapshot(next.snapshot, cachedSnapshot);
@@ -153,10 +161,32 @@ export function QueryPage({ project }: { project: Project }) {
     } finally {
       setLoading(false);
     }
-  }, [keyword, activityPeriodId, loading, periods, project.id, isTata]);
+  }, [keyword, activityPeriodId, loading, periods, project.id, isTata, isSamo]);
 
   if (invalidLink) return <Unavailable />;
   if (periodsLoading) return <main className="project-home" role="status" aria-label="正在验证链接" />;
+
+  const form = (
+    <Form
+      value={keyword}
+      savedCreators={savedCreators}
+      periods={periods}
+      periodsLoading={periodsLoading}
+      credentialLabel={isSamo ? "创作者UID" : isTata ? "创作者 ID" : "创作营密钥"}
+      showFieldLabels={isSamo}
+      activityPeriodId={activityPeriodId}
+      loading={loading}
+      onValueChange={setKeyword}
+      onPeriodChange={id => {
+        setActivityPeriodId(id); setResult(null); setPhase("idle"); setTataPools(null); setError(null);
+        const url = new URL(window.location.href);
+        url.searchParams.set("act", String(id));
+        window.history.replaceState(null, "", url);
+      }}
+      onSubmit={runQuery}
+    />
+  );
+  if (isSamo) return <SamoView form={form} error={error} result={result} empty={phase === "empty" && !loading && !error} />;
 
   return (
     <main className={`mx-auto w-full max-w-3xl px-3 py-5 sm:px-5 sm:py-8 ${isTata ? "tata-page" : ""}`}>
@@ -170,23 +200,7 @@ export function QueryPage({ project }: { project: Project }) {
               万国觉醒执政官创作营
             </h1>
           </header> : null}
-          <Form
-            value={keyword}
-            savedCreators={savedCreators}
-            periods={periods}
-            periodsLoading={periodsLoading}
-            credentialLabel={isTata ? "创作者 ID" : "创作营密钥"}
-            activityPeriodId={activityPeriodId}
-            loading={loading}
-            onValueChange={setKeyword}
-            onPeriodChange={id => {
-              setActivityPeriodId(id); setResult(null); setPhase("idle"); setTataPools(null); setError(null);
-              const url = new URL(window.location.href);
-              url.searchParams.set("act", String(id));
-              window.history.replaceState(null, "", url);
-            }}
-            onSubmit={runQuery}
-          />
+          {form}
           {error ? (
             <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-700">
               {error}

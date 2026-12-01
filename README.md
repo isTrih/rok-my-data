@@ -6,6 +6,8 @@ React + Vite + TypeScript 前端，使用 EdgeOne Edge Function 代理上游接�
 
 - `/q?period=3&act=61`：塔塔（项目3）指定期次，页面内禁止切换期次。
 - `/q?period=1&act=10`：ROK（项目1）指定期次。
+- `/q?period=2&act=69`：万龙觉醒第十九期。输入活动发放的创作者UID，按 `audit_extra.key` 精确查询该期的视频、直播及审核明细。
+  页头地图取自[万龙觉醒国服官网](https://callofdragons.lilith.com/)的[大陆地图原图](https://lilithimage.lilithcdn.com/wbpages/callofdragons/mp/activity/map_loading.jpg)。
 - 历史 `/tata?act=61` 和 `/tata?period=3&act=61` 自动规范为 `/q?period=3&act=61`；历史根路径参数链接也规范为 `/q`。
 - 缺少参数、项目无效、期次不属于项目或无法校验时，只显示“当前无法访问，请检查链接是否有误。”，不回退到缓存期次或默认活动。
 - `edgeone.json` 配置 `/q` 与历史 `/tata` 的静态回退，API 路径不改写。

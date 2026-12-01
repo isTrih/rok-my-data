@@ -9,6 +9,7 @@ export function SearchForm({
   periods,
   periodsLoading = false,
   credentialLabel = "创作营密钥",
+  showFieldLabels = false,
   activityPeriodId,
   loading,
   onValueChange,
@@ -20,6 +21,7 @@ export function SearchForm({
   periods: ProjectPeriod[];
   periodsLoading?: boolean;
   credentialLabel?: string;
+  showFieldLabels?: boolean;
   activityPeriodId: number | null;
   loading: boolean;
   onValueChange: (next: string) => void;
@@ -57,10 +59,10 @@ export function SearchForm({
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row">
         <label className="relative flex-1">
-          <span className="sr-only">{credentialLabel}</span>
-          <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-soft">
+          <span className={showFieldLabels ? "samo-field-label" : "sr-only"}>{credentialLabel}</span>
+          {!showFieldLabels && <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-soft">
             🔑
-          </span>
+          </span>}
           <input
             disabled={loading}
             value={value}
@@ -73,7 +75,7 @@ export function SearchForm({
         </label>
 
         <label className="sm:w-52">
-          <span className="sr-only">选择期数</span>
+          <span className={showFieldLabels ? "samo-field-label" : "sr-only"}>{showFieldLabels ? "活动期次" : "选择期数"}</span>
           <select
             value={activityPeriodId ?? ""}
             onChange={event => onPeriodChange(Number(event.target.value))}

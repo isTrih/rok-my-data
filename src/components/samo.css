@@ -1,0 +1,75 @@
+html[data-project="samo"] {
+  --color-ink: #263832;
+  --color-ink-soft: #52635b;
+  --color-brand: #254a3d;
+  --color-brand-soft: #a68d57;
+  --color-parchment: #fffefa;
+  --color-parchment-deep: #ecede5;
+  background: #f3f3ed;
+}
+
+.samo-page {
+  width: min(100% - 40px, 900px);
+  margin-inline: auto;
+  padding-block: clamp(28px, 7vw, 84px) 64px;
+}
+.samo-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: end;
+  min-height: clamp(172px, 28vw, 250px);
+  padding: clamp(22px, 5vw, 44px);
+  background: #e8ddc0;
+  color: #233c31;
+  border-radius: 8px 8px 0 0;
+}
+.samo-hero img, .samo-hero::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.samo-hero img { object-fit: cover; object-position: center 46%; }
+.samo-hero::after {
+  content: "";
+  background: linear-gradient(90deg, #eee6cd 0%, #eee6cdec 22%, #eee6cd85 46%, transparent 70%);
+}
+.samo-hero-title p { color: #4c563d; font-size: 17px; font-weight: 600; letter-spacing: .14em; }
+.samo-hero-title h1 { margin-top: 6px; font-family: "Songti SC", SimSun, serif; font-size: clamp(30px, 5vw, 46px); line-height: 1.22; font-weight: 700; }
+.samo-query, .samo-results {
+  padding: clamp(20px, 4vw, 36px);
+  background: #fffefa;
+  border: 1px solid #d8dcd1;
+}
+.samo-query { border-radius: 0 0 8px 8px; }
+.samo-query form > div { align-items: end; gap: 14px; }
+.samo-field-label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; color: #34483e; }
+.samo-query input, .samo-query select, .samo-query button { min-height: 44px; border-radius: 5px; }
+.samo-query input, .samo-query select { padding-inline: 12px; background: white; }
+.samo-empty, .samo-error { margin-top: 18px; font-size: 14px; }
+.samo-error { color: #943b2c; }
+.samo-results { margin-top: 20px; border-radius: 8px; }
+.samo-results header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.samo-results h2 { font-size: 23px; font-weight: 700; overflow-wrap: anywhere; }
+.samo-results header p, .samo-results dt { color: #52635b; font-size: 14px; }
+.samo-results > section { margin-top: 20px; border-top: 1px solid #d8dcd1; padding-top: 18px; }
+.samo-results h3 { margin-bottom: 14px; font-size: 16px; font-weight: 700; }
+.samo-results dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.samo-results dd { margin-top: 4px; font-size: clamp(19px, 3vw, 24px); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.samo-results .pending-details { padding-top: 0; background: white; box-shadow: none; border-color: #d8dcd1; }
+@media (max-width: 639px) {
+  .samo-page { width: calc(100% - 28px); padding-top: 20px; }
+  .samo-hero::after { background: linear-gradient(90deg, #eee6cdf5 0%, #eee6cdd9 40%, transparent 100%); }
+  .samo-query form > div { align-items: stretch; }
+  .samo-results dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .samo-results .pending-details table { min-width: 0; }
+  .samo-results .pending-details thead { display: none; }
+  .samo-results .pending-details tbody, .samo-results .pending-details tr { display: block; }
+  .samo-results .pending-details tr { padding: 8px 0; }
+  .samo-results .pending-details td { display: grid; grid-template-columns: 72px minmax(0, 1fr); padding: 4px 12px; gap: 8px; text-align: start; overflow-wrap: anywhere; }
+  .samo-results .pending-details td::before { content: attr(data-label); color: #52635b; }
+  .samo-results .pending-details td > span { justify-self: start; }
+}

@@ -1,5 +1,6 @@
 export const PROJECTS = {
   rok: { id: 1, slug: "rok", name: "万国觉醒执政官创作营" },
+  samo: { id: 2, slug: "samo", name: "万龙觉醒" },
   tata: { id: 3, slug: "tata", name: "塔塔冒险队激励计划" },
 } as const;
 
