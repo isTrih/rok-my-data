@@ -1,3 +1,4 @@
+import starUrl from "../../public/tata/star.webp";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
@@ -18,7 +19,7 @@ export function TataLoading({ stage }: { stage: string }) {
   }, []);
   return createPortal(<dialog ref={dialog} className="tata-loading" aria-label="正在加载" onCancel={event => event.preventDefault()}>
     <div role="status" aria-live="polite">
-      <div className="tata-loading-stars" aria-hidden>{[0, 1, 2].map(index => <img key={index} src="/tata/star.png" alt="" style={{ animationDelay: `${index * 140}ms` }} />)}</div>
+      <div className="tata-loading-stars" aria-hidden>{[0, 1, 2].map(index => <img key={index} src={starUrl} alt="" style={{ animationDelay: `${index * 140}ms` }} />)}</div>
       <p>{stage}</p>
       <div className="tata-loading-track" aria-hidden><span /></div>
     </div>

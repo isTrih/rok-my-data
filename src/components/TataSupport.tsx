@@ -1,3 +1,4 @@
+import starUrl from "../../public/tata/star.webp";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
@@ -25,5 +26,5 @@ export function TataSupport() {
     }
   }, [closed]);
   if (closed) return null;
-  return createPortal(<aside ref={card} className="tata-floating-support" aria-label="咨询提示"><img src="/tata/star.png" alt="" /><div><span>有疑问？</span><strong>私聊花火/HaHa</strong></div><button type="button" aria-label="关闭私聊提示" onClick={() => { setClosed(true); try { sessionStorage.setItem("tata/support-closed", "1"); } catch { /* optional persistence */ } }}>×</button></aside>, document.body);
+  return createPortal(<aside ref={card} className="tata-floating-support" aria-label="咨询提示"><img src={starUrl} alt="" /><div><span>有疑问？</span><strong>私聊花火/HaHa</strong></div><button type="button" aria-label="关闭私聊提示" onClick={() => { setClosed(true); try { sessionStorage.setItem("tata/support-closed", "1"); } catch { /* optional persistence */ } }}>×</button></aside>, document.body);
 }

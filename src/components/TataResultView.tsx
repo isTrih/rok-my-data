@@ -1,3 +1,4 @@
+import starUrl from "../../public/tata/star.webp";
 import { useRef } from "react";
 import { useTataMotion } from "../lib/useTataMotion";
 import { Panel } from "./Frame";
@@ -25,7 +26,7 @@ function Share({ mine, total, label }: { mine: number; total?: number; label: st
   if (mine <= 0 || total === 0) return null;
   const ratio = total && total > 0 ? mine / total : 0;
   const percent = ratio > 0 && ratio < 0.01 ? "不足 1%" : `约 ${Math.round(ratio * 100)}%`;
-  return <div className="tata-share"><p>{label}</p><div className="tata-share-visual"><div className="tata-drawn-meter"><span className="tata-meter-cap" aria-hidden><img src="/tata/star.png" alt="" /></span><div className="tata-meter-well"><span className="tata-meter-fill" aria-hidden style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%`, minWidth: ratio > 0 ? "5px" : "0" }} /><strong>{total === undefined ? "—" : percent}</strong></div></div></div></div>;
+  return <div className="tata-share"><p>{label}</p><div className="tata-share-visual"><div className="tata-drawn-meter"><span className="tata-meter-cap" aria-hidden><img src={starUrl} alt="" /></span><div className="tata-meter-well"><span className="tata-meter-fill" aria-hidden style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%`, minWidth: ratio > 0 ? "5px" : "0" }} /><strong>{total === undefined ? "—" : percent}</strong></div></div></div></div>;
 }
 
 export function TataResultView({ result, pools, poolError, loading }: { result: QueryResult; pools: TataPools | null; poolError: boolean; loading: boolean }) {

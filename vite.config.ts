@@ -43,6 +43,18 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [react(), tailwindcss(), localApi(env.auth ?? "")],
+    // Publish imported assets only, so every URL under /assets/ is content-hashed.
+    publicDir: false,
+    build: {
+      assetsInlineLimit: 0,
+      rolldownOptions: {
+        output: {
+          assetFileNames: asset => asset.names[0]?.endsWith(".woff2")
+            ? "assets/font-[hash][extname]"
+            : "assets/[name]-[hash][extname]",
+        },
+      },
+    },
     server: {
       port: 3000,
     },

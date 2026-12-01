@@ -1,3 +1,4 @@
+import bannerUrl from "../../public/banner.webp";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 
@@ -34,7 +35,7 @@ export function HeroBanner() {
   return (
     <div className="overflow-hidden rounded-xl border border-brand/20 bg-parchment-deep/40">
       <img
-        src="/banner.jpg"
+        src={bannerUrl}
         alt="万国觉醒创作营活动头图"
         className="block h-auto w-full object-contain"
         style={{ maxHeight: "280px" }}

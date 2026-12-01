@@ -1,3 +1,4 @@
+import starUrl from "../../public/tata/star.webp";
 import { useState } from "react";
 import type { LiveRow, VideoRow } from "../lib/types";
 import { auditStage } from "../lib/metrics";
@@ -10,7 +11,7 @@ export function TataPending({ videos, lives }: { videos: VideoRow[]; lives: Live
   const rows = active === "video" ? videos : lives;
   const pages = Math.ceil(rows.length / 5);
   return <section className="tata-review">
-    <header className="tata-review-heading"><h2><img src="/tata/star.png" alt="" />审核进度</h2><span>{videos.length + lives.length} 条待关注</span></header>
+    <header className="tata-review-heading"><h2><img src={starUrl} alt="" />审核进度</h2><span>{videos.length + lives.length} 条待关注</span></header>
     <div className="tata-review-tabs" role="tablist" aria-label="未过审明细">
       {([["video", "视频", videos.length], ["live", "直播", lives.length]] as const).filter(([, , count]) => count > 0).map(([id, name, count]) => <button key={id} type="button" role="tab" aria-selected={active === id} aria-controls="tata-review-list" id={`review-${id}`} onClick={() => { setActive(id); setPage(0); }}>{name}未过审 <span>{count}</span></button>)}
     </div>

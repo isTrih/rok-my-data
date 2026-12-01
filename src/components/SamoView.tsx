@@ -1,3 +1,4 @@
+import mapUrl from "../../public/samo/tamaris-map.webp";
 import type { ReactNode } from "react";
 import { formatAcu, formatDuration, formatInt } from "../lib/format";
 import type { QueryResult } from "../lib/metrics";
@@ -15,7 +16,7 @@ export function SamoView({ form, error, result, empty }: Props) {
   return (
     <main className="samo-page">
       <header className="samo-hero">
-        <img src="/samo/tamaris-map.webp" alt="" />
+        <img src={mapUrl} alt="" />
         <div className="samo-hero-title">
           <p>万龙觉醒</p>
           <h1>创作者数据查询</h1>
