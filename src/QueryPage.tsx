@@ -1,13 +1,12 @@
 import { SamoView, type SamoBill } from "./components/SamoView";
-import { searchSettlement } from "./lib/api";
 import { logSearch } from "./lib/bitable";
 import { Unavailable } from "./components/Unavailable";
 import type { Project } from "./lib/projects";
 import { activityFromSearch } from "./lib/projects";
-import { fetchTataPools, type TataPools } from "./lib/tata";
+import type { TataPools } from "./lib/tata";
 import { TataEmpty, TataResultView } from "./components/TataResultView";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ACU_THRESHOLD, PLAY_THRESHOLD, fetchLivePvBelowAcu, fetchPeriods, fetchPlayBelowTotal, searchByKey } from "./lib/api";
+import { ACU_THRESHOLD, PLAY_THRESHOLD, fetchPeriods, fetchRokSummary, fetchTataPools, searchByKey, searchSettlement } from "./lib/api";
 import { buildResult, type QueryResult, type QuerySnapshot } from "./lib/metrics";
 import { celebrate, diffSnapshot, type TrackedMetric } from "./lib/celebrate";
 import { loadCreators, loadForm, loadSnapshot, saveCreator, saveForm, saveSnapshot, type SavedCreator } from "./lib/storage";
@@ -154,19 +153,13 @@ export function QueryPage({ project }: { project: Project }) {
       const needPlayPool = next.snapshot.playCount > 0 && next.snapshot.playCount < PLAY_THRESHOLD;
       const needPvPool = next.snapshot.weightedAcu > 0 && next.snapshot.weightedAcu < ACU_THRESHOLD;
 
-      const [playPool, livePvPool] = await Promise.all([
-        needPlayPool
-          ? fetchPlayBelowTotal(activityPeriodId)
-              .then(res => res.summary?.total_play_count ?? null)
-              .catch(() => null)
-          : Promise.resolve(null),
-        needPvPool
-          ? fetchLivePvBelowAcu(activityPeriodId)
-              .then(res => res.summary?.total_live_exposure_pv ?? null)
-              .catch(() => null)
-          : Promise.resolve(null),
-      ]);
-      setPools({ playPool, livePvPool });
+      if (needPlayPool || needPvPool) {
+        const summary = await fetchRokSummary(activityPeriodId).catch(() => null);
+        setPools({
+          playPool: needPlayPool ? summary?.total_play_count ?? null : null,
+          livePvPool: needPvPool ? summary?.total_live_exposure_pv ?? null : null,
+        });
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "查询失败，请稍后重试");
     } finally {
@@ -178,7 +171,6 @@ export function QueryPage({ project }: { project: Project }) {
   if (periodsLoading) return <main className="project-home" role="status" aria-label="正在验证链接" />;
 
   const form = (
-    <>
     <Form
       value={keyword}
       savedCreators={savedCreators}
@@ -197,10 +189,6 @@ export function QueryPage({ project }: { project: Project }) {
       }}
       onSubmit={runQuery}
     />
-    <p className="mt-3 text-center text-xs leading-relaxed">
-      为核查多账号使用情况，查询时将记录时间、IP 地址及归属地、查询标识和项目。
-    </p>
-    </>
   );
   if (isSamo) return <SamoView form={form} error={error} bill={bill} onBack={() => { setBill(null); setPhase("idle"); }} empty={phase === "empty" && !loading && !error} />;
 

@@ -1,12 +1,12 @@
-import type { BelowThresholdResponse, ProjectPeriod, SearchResponse, KocResponse } from "./types";
+import type { ProjectPeriod, SearchResponse, KocResponse } from "./types";
+import type { TataPools } from "./tata";
 
-const publicQueries = "https://autoxingtu.api.ali.trih.top/api/v1/queries/v2";
+const queries = "https://autoxingtu.api.ali.trih.top/api/v1/queries";
 
 /** ROK 查询的默认项目，塔塔调用时显式传入项目 3。 */
 export const ROK_PROJECT_ID = 1;
 export const PLAY_THRESHOLD = 100_000;
 export const ACU_THRESHOLD = 10;
-const PASSED = "审核通过";
 
 export async function request<T>(path: string, body?: unknown, missing?: T): Promise<T> {
   // Older embedded browsers may not implement AbortSignal.timeout.
@@ -18,7 +18,7 @@ export async function request<T>(path: string, body?: unknown, missing?: T): Pro
     response = await fetch(path, {
       signal: controller.signal,
       credentials: "omit",
-      cache: "no-store",
+      cache: body === undefined ? "no-cache" : "no-store",
       method: body === undefined ? "GET" : "POST",
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -36,7 +36,7 @@ export async function request<T>(path: string, body?: unknown, missing?: T): Pro
 
 /** 拉取并限定到指定项目的期次列表。 */
 export async function fetchPeriods(projectId = ROK_PROJECT_ID): Promise<ProjectPeriod[]> {
-  const list = await request<ProjectPeriod[]>("/api/v1/queries/projects");
+  const list = await request<ProjectPeriod[]>(queries + "/public/projects");
   return list
     .filter(item => item.project_id === projectId)
     .sort((a, b) => b.activity_period_id - a.activity_period_id);
@@ -48,7 +48,7 @@ export async function searchByKey(activityPeriodId: number, key: string, project
   const lives: NonNullable<SearchResponse["live_sessions"]>["data"] = [];
   let first: SearchResponse | undefined;
   for (let offset = 0; ; offset += 500) {
-    const page = await request<SearchResponse>(publicQueries + "/audit-extra/search", {
+    const page = await request<SearchResponse>(queries + "/v2/audit-extra/search", {
       activity_period_id: activityPeriodId,
       conditions: { key },
       limit: 500,
@@ -66,8 +66,8 @@ export async function searchByKey(activityPeriodId: number, key: string, project
 }
 
 export async function searchSettlement(act: number, key: string): Promise<KocResponse> {
-  const data = await request<KocResponse>(publicQueries + "/koc/search", {
-    project_id: 2, activity_period_id: act, conditions: { key },
+  const data = await request<KocResponse>(queries + "/v2/koc/search", {
+    project_id: 2, activity_period_id: act, conditions: { key }, limit: 500, offset: 0,
   });
   if (data.activity_period_id !== act || !Array.isArray(data.settlements) || !Array.isArray(data.special_handlings)) {
     throw new Error("结算数据格式异常");
@@ -75,22 +75,33 @@ export async function searchSettlement(act: number, key: string): Promise<KocRes
   return data;
 }
 
-/** 加权 ACU 低于门槛的用户直播 PV 汇总（大盘对比用）。 */
-export function fetchLivePvBelowAcu(activityPeriodId: number) {
-  return request<BelowThresholdResponse>("/api/v1/queries/v2/audit-extra/live-pv/weighted-acu-below", {
-    activity_period_id: activityPeriodId,
-    project_id: ROK_PROJECT_ID,
-    audit_result: PASSED,
-    weighted_average_acu_lt: ACU_THRESHOLD,
+interface RokSummary {
+  total_play_count: number;
+  total_live_exposure_pv: number;
+}
+
+function periodSummary<T>(projectId: 1 | 3, activityPeriodId: number) {
+  return request<T>(queries + "/public/summary", {
+    project_id: projectId, activity_period_id: activityPeriodId,
   });
 }
 
-/** 总播放低于门槛的作者播放量汇总（大盘对比用）。 */
-export function fetchPlayBelowTotal(activityPeriodId: number) {
-  return request<BelowThresholdResponse>("/api/v1/queries/v2/audit-extra/video-play/author-total-below", {
-    activity_period_id: activityPeriodId,
-    project_id: ROK_PROJECT_ID,
-    audit_result: PASSED,
-    author_total_play_count_lt: PLAY_THRESHOLD,
-  });
+export async function fetchRokSummary(activityPeriodId: number) {
+  const { summary } = await periodSummary<{ summary: RokSummary }>(ROK_PROJECT_ID, activityPeriodId);
+  if (!Number.isFinite(summary?.total_play_count) || !Number.isFinite(summary?.total_live_exposure_pv)) {
+    throw new Error("活动汇总格式异常");
+  }
+  return summary;
+}
+
+export async function fetchTataPools(activityPeriodId: number): Promise<TataPools> {
+  const data = await periodSummary<TataPools | { summary: TataPools }>(3, activityPeriodId);
+  const pools = "summary" in data ? data.summary : data;
+  if (![pools?.strategy, pools?.creative, pools?.acu].every(pool =>
+    Array.isArray(pool?.cutoffs) && pool.cutoffs.every(cutoff =>
+      Number.isFinite(cutoff?.top) && (cutoff.value === null || Number.isFinite(cutoff.value))))
+    || ![pools?.strategy, pools?.creative, pools?.live, pools?.eligibleLive].every(pool => Number.isFinite(pool?.total))) {
+    throw new Error("活动汇总格式异常");
+  }
+  return pools;
 }

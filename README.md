@@ -1,6 +1,6 @@
 # 活动数据查询
 
-React + Vite + TypeScript 前端。浏览器直接请求作品和结算接口，期次列表和活动汇总保留 EdgeOne 代理。
+React + Vite + TypeScript 前端。浏览器直连星图和 3h-reader。EdgeOne 仅托管静态文件和页面路由，无需部署函数。
 
 ## 查询入口
 
@@ -19,11 +19,22 @@ npm install
 npm run dev -- --host 127.0.0.1
 ```
 
-本地 Vite 的同源 /api 请求使用同一份 Edge Function。公开查询接口需要在上游 CORS 白名单中允许对应的开发和生产来源（含协议与端口）。
+本地与生产使用同一套直连接口。运行 npm run build 生成 dist，无需配置星图 auth。部署前须在星图 3.13.0 或更新版本允许开发和生产站点来源（含协议和端口），支持 GET、POST、OPTIONS 及 Content-Type 请求头。先更新星图和 3h-reader，再发布静态文件。
 
-在根目录 `.env` 中设置 `auth=<令牌>`，仅填写令牌本身，不带 `Bearer`。`.env` 被 Git 忽略。该变量仅在服务端读取，严禁改为 `VITE_auth`。修改 `.env` 后 Vite 会重新加载；若没有生效，重启开发服务。`.env.example` 不含凭据。
+## 浏览器直连接口
 
-生产环境仍由 Edge Function 的 `env.auth` 读取认证。静态构建命令为 `npm run build`，输出为 `dist`。
+统一前缀为 https://autoxingtu.api.ali.trih.top/api/v1/queries 。所有请求均省略 Cookie 和 Authorization。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | /public/projects | 启用的期次。浏览器使用 HTTP 缓存再验证，支持 304 |
+| POST | /public/summary | 仅传 project_id、activity_period_id。ROK 一次取回两个分母，塔塔一次取回五组汇总 |
+| POST | /v2/audit-extra/search | 个人审核明细。conditions 仅含字符串 key，按 500 条分页，不附带审核筛选 |
+| POST | /v2/koc/search | 万龙结算与特殊处理，保留原始字符串 key |
+
+日志和确认接口统一使用 `https://h3reader.ali.trih.top`。三个项目每次主动查询时另行直连 3h-reader 的 POST /public/bitable/{app_token}/query-log?table={logTable}，请求体仅含“项目”和“查询KEY”。项目映射为 1 → ROK、2 → SAMO、3 → Pgame。恢复缓存、分页、展开详情和确认轮询不重复上报。日志失败不阻塞查询，浏览器上报可能因断网、关闭页面或被拦截而漏记。IP 只代表出口地址，无法单独证明多个账号归属同一人。
+
+3h-reader 记录服务端时间和来源 IP，不查询或写入 IP 归属地。使用反向代理时需设置 TRUSTED_PROXY_IPS，由可信代理覆盖 X-Real-IP，详见 3h-reader README。
 
 应用使用的图片和字体由 Vite 从源码引用并输出为带内容哈希的 `/assets/` 文件。新增素材时请在组件中导入或通过 CSS 的相对路径引用，`public/` 中未引用的素材不进入构建。EdgeOne 为 `/assets/*` 设置一年不可变缓存，入口 HTML 每次验证更新。塔塔专用 CSS 和字体仅在塔塔查询页加载。
 
@@ -37,23 +48,18 @@ npm run dev -- --host 127.0.0.1
 
 仅统计选定期次内审核通过的内容。视频使用最新播放量快照，直播场观只使用 `live_exposure_pv`。
 
-- 视频总播放占比 = 我的过审视频播放量 / 全体过审视频播放量。
 - 直播总场观占比 = 我的过审直播 PV / 全体过审直播 PV。
 - **塔塔攻略悬赏**：`audit_extra.extra_tag` 为“攻略”的个人播放 / 该分类全体播放。
 - **塔塔创意乐园**：`audit_extra.extra_tag` 为“二创”的个人播放 / 该分类全体播放。
 - 加权 ACU = Σ(ACU × 时长) / Σ时长；缺少 ACU 或时长不大于 0 的场次不参与分子和分母。
-- 有效直播日沿用原项目：北京时间单日过审直播累计时长 **超过 1 小时**。
+- 有效直播日沿用原项目：北京时间单日过审直播累计时长 **至少 1 小时**。
 - 达标主播须同时满足有效天数 **≥15 天**、过审时长 **≥45 小时**、场观 **≥20,000 PV**。
 - 达标占比 = 查询者各账号中已达标账号的过审 PV / 全体达标主播的过审 PV；未达标账号贡献 0。
 - 当前活动总场观包含当期所有过审直播，包含未达标主播。
 - 排名按创作者 UID 分组，展示前 3 / 前 10 / 前 30 名区间，含并列；合并多个账号查询时不展示个人排名。没有 UID 的内容计入总量，但不计入个人排行榜或达标池。
 - 没有分母数据时显示暂无数据，不以假百分比替代；汇总失败保留个人数据并提示重查。
 
-`POST /api/tata/pools` 只接收期次 ID，服务端验证其属于项目 3，通过内容配置和分页接口遍历当期数据，再返回匿名总量和排名分界值。其他人的 ID、姓名、内容和查询凭据不会通过该接口返回浏览器。
-
-### 当前真实接口核对
-
-2026-10-15，项目 3 十月期次为 61。总视频播放、直播 PV 汇总已联通；当时返回的视频 `audit_extra` 为空，按“攻略”“二创”精确查询均无命中。分类代码已支持字符串、标签数组和历史 `{type,value}` 包装，需上游返回 `audit_extra.extra_tag` 后才能展示实际分类占比。
+塔塔汇总使用 strategy、creative、acu、live、eligibleLive 五组数据。汇总请求不携带作者 key，不下载其他人的作品和个人信息。
 
 ## 素材与布局
 
@@ -84,18 +90,14 @@ npm run test:browser
 
 塔塔顶部“过审视频”显示“审核通过视频数/查询视频总数”，如 `33/35`；分母包含审核中与未通过的视频。
 
-## 最新指标查询（2026-10-26）
-
-已核对线上 OpenAPI：个人 `audit-extra/search` 本来只返回最新视频指标与当前直播行；活动汇总的 `videos/with-metrics` 现明确传 `metrics_mode=latest`，每个视频只取最后一条快照，不再取分日历史。分页仍按视频，最新累计量及排名口径不变。只读抽查3条视频，历史模式各25条快照、最新模式各1条，最新累计播放量一致。直播日历仍从每场直播的开始时间与时长计算，不调用历史快照接口。
-
 ## 万龙觉醒结算与确认
 
 11 月第 18 期入口为 /q?period=2&act=67。浏览器免认证直连 autoxingtu.api.ali.trih.top 的 /api/v1/queries/v2/koc/search，一次读取结算和特殊处理两张表。合计以原表为准，分项按非零值列出，有明确不含手续费的同名字段时优先取该值。直播 PV、ACU、时长、排名、视频播放等放在折叠详情。展开后才请求 /api/v1/queries/v2/audit-extra/search，若结算和特殊处理都为空，则直接查询原始明细以支持历史期次。
 
-确认表需要五个文本字段：期次（act 的十进制文本）、项目（SAMO）、UID（活动发放的原始 key）、已查询、已确认。首次查询写入已查询为“是”，已确认留空。确认只更新匹配行。重复匹配时停止写入，需先合并重复行。
+仅万龙觉醒（period=2）页面调用确认接口并显示确认按钮。确认表需要五个文本字段：期次（act 的十进制文本）、项目（SAMO）、UID（活动发放的原始 key）、已查询、已确认。首次查询写入已查询为“是”，已确认留空。确认只更新匹配行。重复匹配时停止写入，需先合并重复行。
 
-- 部署 3h-reader 的 POST /public/bitable/{app_token}/samo/status?table={table_id}。请求体包含 action（query、status、confirm）、期次、项目和 UID，不带 token。应用须有读取、新增、编辑和订阅变更的权限。多维表格 ID 和确认子表 ID 由浏览器指定。服务端只沿用 PUBLIC_WRITE_APP_TOKENS 多维表格白名单并校验飞书表结构，不需要配置专用应用和确认表变量。飞书应用还需有读取字段列表的权限。确认表只保留上述五个可编辑文本列，可以另带自动编号、创建和修改人、时间等系统列。
+- 部署 3h-reader 的通用接口 `POST /public/bitable/{app_token}/status?table={table_id}`。服务端按请求中的项目、期次和 UID 匹配记录，缓存也按项目隔离。请求体包含 action（query、status、confirm）、期次、项目和 UID，不带 token。应用须有读取、新增、编辑和订阅变更的权限。多维表格 ID 和确认子表 ID 由浏览器指定。服务端只沿用 PUBLIC_WRITE_APP_TOKENS 多维表格白名单并校验飞书表结构，不需要配置专用应用和确认表变量。飞书应用还需有读取字段列表的权限。确认表只保留上述五个可编辑文本列，可以另带自动编号、创建和修改人、时间等系统列。
 - 持有 UID 的人可以提交确认。确认状态只表明收到提交，不能证明操作者身份。飞书变更事件立即使对应表缓存失效，状态缓存最长 30 秒，确认前重新查表。单进程按表加锁，多实例时需额外处理跨实例并发新增。
-- 在桌面和微信内置浏览器中，主动查询时单独 POST /api/query-log。EdgeOne 读取 request.eo.clientIp 和 geo，页面不提交 IP。仅记录公网出口，代理和共享网络会影响判断。本地 Vite 缺少 eo 元数据，不模拟线上日志写入。
-- 在上游允许实际站点来源的 POST、OPTIONS 和 Content-Type 请求头。确认服务须可通过 HTTPS 访问。页面每 15 秒以及恢复可见、恢复网络、pageshow 时同步状态。
+
+- 确认服务须可通过 HTTPS 访问。页面每 15 秒以及恢复可见、恢复网络、pageshow 时同步状态。
 - 前端 src/bitable.json 的 appToken 是飞书多维表格的唯一标识（Base ID），对应飞书 API 的 app_token。confirmationTable 和 logTable 分别是确认表和日志表的子表 ID（table_id）。这三个值只用于定位表格，飞书 API 的访问凭证由服务端独立管理。两张表必须不同。appToken 为空时依次读取本地 src/bitable.local.json 和前端构建变量 VITE_BITABLE_APP_TOKEN。本地 JSON 可覆盖两个表 ID。未配置时跳过日志并停用确认，其他查询仍可用。上述标识在构建后对访客可见，不可填入上游认证或写入密钥。

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { aggregateTata } from "../server/tata.js";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const baseUrl = process.env.PREVIEW_URL || "http://127.0.0.1:3000";
@@ -15,7 +14,11 @@ const videos = [
   { video_id: "3", author_uid: "a", author_name: "测试创作者", audit_result: "审核中", title: "等待审核的视频", latest_metric: { play_count: 100000 } },
 ];
 const lives = Array.from({ length: 16 }, (_, i) => ({ live_room_id: String(i), anchor_uid: "a", anchor_name: "测试创作者", audit_result: "审核通过", start_time: `2026-10-${String(i + 1).padStart(2, "0")}T10:00:00`, live_duration_seconds: 10800, acu: 12, live_exposure_pv: 2000 }));
-const pools = aggregateTata([...videos, { ...videos[0], author_uid: "b", latest_metric: { play_count: 48000 } }, { ...videos[1], author_uid: "b", latest_metric: { play_count: 16000 } }], [...lives, ...lives.map(row => ({ ...row, anchor_uid: "b" }))]);
+const ranking = value => ({ participants: 2, cutoffs: [3, 10, 30].map(top => ({ top, value })) });
+const pools = {
+  strategy: { total: 60000, ...ranking(12000) }, creative: { total: 20000, ...ranking(4000) },
+  acu: ranking(12), live: { total: 64000 }, eligibleLive: { total: 64000, participants: 2 },
+};
 try {
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
@@ -26,11 +29,29 @@ try {
     let holdPools = true;
     let releaseSearch;
     let releasePools;
-    await page.route("https://h3reader.trih.top/public/bitable/*/samo/status?table=*", route => route.fulfill({ json: {data:{queried:true,confirmed:false}} }));
+    const logs = [], statusRequests = [], summaries = [];
+    await page.route("https://h3reader.ali.trih.top/**", route => {
+      const req = route.request();
+      assert.equal(req.headers().authorization, undefined);
+      if (new URL(req.url()).pathname.endsWith("/query-log")) {
+        const body = req.postDataJSON();
+        assert.deepEqual(Object.keys(body).sort(), ["查询KEY", "项目"].sort());
+        logs.push([body.项目, body.查询KEY]);
+        return route.fulfill({ status: logs.length === 1 ? 503 : 204 });
+      }
+      assert.match(new URL(req.url()).pathname, /^\/public\/bitable\/[^/]+\/status$/);
+      statusRequests.push(req.postDataJSON());
+      return route.fulfill({ json: {data:{queried:true,confirmed:false}} });
+    });
     await page.route("**/api/**", async route => {
       const path = new URL(route.request().url()).pathname;
-      if (path.endsWith("projects")) return mode === "period-error" ? route.fulfill({ status: 502, json: { message: "failed" } }) : route.fulfill({ json: periods });
-      if (path === "/api/tata/pools") {
+      assert.equal(new URL(route.request().url()).origin, "https://autoxingtu.api.ali.trih.top");
+      assert.equal(route.request().headers().authorization, undefined);
+      if (path === "/api/v1/queries/public/projects") return mode === "period-error" ? route.fulfill({ status: 502, json: { message: "failed" } }) : route.fulfill({ json: periods });
+      if (path === "/api/v1/queries/public/summary") {
+        const body = route.request().postDataJSON();
+        summaries.push(body);
+        if (body.project_id === 1) return route.fulfill({ json: { summary: { total_play_count: 64000, total_live_exposure_pv: 64000 } } });
         if (holdPools) await new Promise(resolve => { releasePools = resolve; });
         return mode === "pool-error" ? route.fulfill({ status: 502, json: { message: "failed" } }) : route.fulfill({ json: pools });
       }
@@ -42,7 +63,7 @@ try {
         const liveRows = mode === "zero" ? [] : mode === "details" ? [...lives, { ...lives[0], live_room_id: "pending-live", title: "待复核直播", audit_result: "审核不通过", label: "直播内容与活动要求不符" }] : lives;
         return mode === "error" ? route.fulfill({ status: 502, json: { message: "查询失败，请稍后重试" } }) : route.fulfill({ json: { ok: true, videos: { data: mode === "empty" ? [] : videoRows, meta: { total: mode === "empty" ? 0 : videoRows.length } }, live_sessions: { data: mode === "empty" ? [] : liveRows, meta: { total: mode === "empty" ? 0 : liveRows.length } } } });
       }
-      return route.fulfill({ json: { ok: true, summary: {} } });
+      throw new Error("Unexpected API path " + path);
     });
     for (const path of ["/", "/q", "/q?period=3", "/q?act=30", "/q?period=99&act=30", "/rok", "/missing"]) {
       await page.goto(`${baseUrl}${path}`);
@@ -58,6 +79,7 @@ try {
     await page.waitForURL("**/q?period=3&act=30");
     await page.waitForFunction(() => document.querySelector(".tata-period-picker select")?.value === "30");
     assert.equal(await page.getByRole("textbox").count(), 0);
+    assert.equal(await page.getByText(/核查多账号/).count(), 0);
     assert.equal(await page.getByText("创作营", { exact: false }).count(), 0);
     assert.equal(await page.locator('select option').count(), 2);
     await page.screenshot({ path: `artifacts/tata-idle-${width}.png`, fullPage: true });
@@ -87,6 +109,10 @@ try {
     assert.equal(await page.locator('.tata-metric-grid .panel').first().evaluate(element => getComputedStyle(element).backgroundImage), 'none');
     assert.equal(await page.locator('.tata-meter-well > strong').count(), await page.locator('.tata-share').count());
     assert.equal(queriedProject, 3);
+    assert.deepEqual(summaries, [{project_id:3, activity_period_id:30}]);
+    assert.deepEqual(logs, [["Pgame", "test-only"]]);
+    assert.equal(statusRequests.length, 0);
+    assert.equal(await page.getByRole("button", { name: "确认数据" }).count(), 0);
     assert.equal(await page.locator('.tata-metric-grid .panel').filter({ hasText: '过审视频' }).locator('span').nth(1).innerText(), '2/3');
     assert.equal(await page.locator('.tata-metric-grid .panel').evaluateAll(nodes => new Set(nodes.map(node => Math.round(node.getBoundingClientRect().top))).size), 1);
     assert.equal(await page.locator('.tata-live-columns > section').count(), 2);
@@ -135,6 +161,7 @@ try {
     assert.equal(await page.locator('.tata-floating-support').count(), 0);
     assert.ok(await page.locator('.tata-watermark').evaluate(el => parseFloat(el.style.clipPath.slice(6)) > 100));
     assert.equal(await page.locator('.tata-share strong').first().innerText(), '约 20%');
+    assert.equal(logs.length, 1);
     assert.equal(await page.locator('.tata-notice p').count(), 8);
     assert.equal(await page.locator('.tata-notice p strong').count(), 7);
     await page.getByRole("button", { name: "查询数据", exact: true }).click();
@@ -191,6 +218,11 @@ try {
     await page.getByRole("button", { name: "立即查询" }).click();
     await page.getByText("直播数据", { exact: true }).waitFor();
     assert.equal(queriedProject, 1);
+    await page.getByText("我的播放量占比", { exact:true }).waitFor();
+    assert.deepEqual(summaries.filter(body => body.project_id === 1), [{project_id:1, activity_period_id:10}]);
+    assert.deepEqual(logs.at(-1), ["ROK", "rok-only"]);
+    assert.equal(statusRequests.length, 0);
+    assert.equal(await page.getByRole("button", { name: "确认数据" }).count(), 0);
     await page.goto(new URL("/q?period=2&act=69", baseUrl).href);
     await page.getByRole("heading", { name: "创作者结算查询" }).waitFor();
     const uidField = page.getByRole("textbox", { name: "创作者UID", exact: true });
@@ -209,6 +241,9 @@ try {
     assert.equal(samoRequests[0].postDataJSON().activity_period_id, 69);
     assert.deepEqual(samoRequests[0].postDataJSON().conditions, { key: "samo-test" });
     assert.equal(queriedProject, 2);
+    assert.deepEqual(logs.at(-1), ["SAMO", "samo-test"]);
+    await page.getByRole("button", { name: "确认数据" }).waitFor();
+    assert.deepEqual(statusRequests[0], {action: "query", 项目: "SAMO", 期次: "69", UID: "samo-test"});
     assert.equal(await page.getByText("2 / 3", { exact: true }).count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: "artifacts/samo-results-" + width + ".png", fullPage: true });

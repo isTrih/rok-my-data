@@ -7,19 +7,30 @@ const appToken = (tables.appToken.trim() || local?.appToken?.trim() || import.me
 const confirmationTable = (local?.confirmationTable ?? tables.confirmationTable).trim();
 const logTable = (local?.logTable ?? tables.logTable).trim();
 
+function tableUrl(table: string, action: "status" | "query-log") {
+  const endpoint = new URL("/public/bitable/" + encodeURIComponent(appToken) + "/" + action, "https://h3reader.ali.trih.top");
+  endpoint.searchParams.set("table", table);
+  return endpoint.href;
+}
+
 export function confirmationUrl() {
   if (!appToken || !confirmationTable || confirmationTable === logTable) {
     throw new Error("请检查前端确认表配置");
   }
-  const endpoint = new URL("/public/bitable/" + encodeURIComponent(appToken) + "/samo/status", "https://h3reader.trih.top");
-  endpoint.searchParams.set("table", confirmationTable);
-  return endpoint.href;
+  return tableUrl(confirmationTable, "status");
 }
 
-export function logSearch(project_id: number, key: string) {
-  if (!appToken || !logTable || logTable === confirmationTable) return;
-  void fetch("/api/query-log", {
+const logProjects = new Map([[1, "ROK"], [2, "SAMO"], [3, "Pgame"]]);
+
+export function logSearch(projectId: number, key: string) {
+  const project = logProjects.get(projectId);
+  if (!project || !key.trim() || !appToken || !logTable || logTable === confirmationTable) return;
+  // Only the receiving service can observe the connection's source address.
+  void fetch(tableUrl(logTable, "query-log"), {
     method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
-    body: JSON.stringify({ project_id, conditions: { key }, app_token: appToken, table: logTable }),
-  }).catch(() => {});
+    credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    body: JSON.stringify({ 项目: project, 查询KEY: key.trim() }),
+  }).then(response => {
+    if (!response.ok) console.warn("查询日志未写入", response.status);
+  }).catch(() => console.warn("查询日志上报失败"));
 }

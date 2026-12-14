@@ -1,9 +1,7 @@
-/** 活动期次（/api/v1/queries/projects 返回项）。 */
+/** 活动期次（/api/v1/queries/public/projects 返回项）。 */
 export interface ProjectPeriod {
   activity_period_id: number;
   project_id: number;
-  project_key: string;
-  project_display_name: string;
   period: string;
 }
 
@@ -62,16 +60,6 @@ export interface SearchResponse {
   };
   videos?: { data: VideoRow[]; meta: { total: number } };
   live_sessions?: { data: LiveRow[]; meta: { total: number } };
-}
-
-export interface BelowThresholdResponse {
-  ok: boolean;
-  message?: string;
-  summary?: {
-    selected_user_count?: number;
-    total_live_exposure_pv?: number;
-    total_play_count?: number;
-  };
 }
 
 export interface KocRow {

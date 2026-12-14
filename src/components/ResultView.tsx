@@ -76,7 +76,7 @@ export function ResultView({
             <h3 className="mb-2 text-sm font-semibold text-brand">直播日历</h3>
             <LiveCalendar days={liveDays} validDays={snapshot.validLiveDays} />
             <p className="mt-2 text-xs text-ink-soft/85">
-              有效直播日：单日过审时长累计超过 1 小时，共 {passedLives.length} 场过审直播。
+              有效直播日：单日过审时长累计达到 1 小时，共 {passedLives.length} 场过审直播。
             </p>
           </div>
         </Panel>

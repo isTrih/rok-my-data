@@ -19,10 +19,15 @@ try {
     await page.route("**/*", route => {
       const req=route.request(), url = req.url();
       if (url.endsWith("/projects")) return route.fulfill({ json: [{ project_id: 2, activity_period_id: 67, period: "万龙11月18期" }] });
-      if (url.endsWith("/query-log")) {
+      if (new URL(url).pathname.endsWith("/query-log")) {
         const log = req.postDataJSON();
-        assert.ok(log.app_token && log.table === (local.logTable ?? config.logTable));
-        requestApp = log.app_token;
+        assert.equal(log.项目, "SAMO");
+        assert.ok(/^0000[1-4]$/.test(log.查询KEY));
+        const destination = new URL(url);
+        assert.equal(destination.origin, "https://h3reader.ali.trih.top");
+        assert.equal(destination.searchParams.get("table"), local.logTable ?? config.logTable);
+        requestApp = decodeURIComponent(destination.pathname.split("/")[3]);
+        assert.ok(requestApp);
         logs++;
         return route.fulfill({status:204});
       }
@@ -42,8 +47,10 @@ try {
         detailCalls++;
         return live ? route.fulfill({status:404,json:{code:"not_found"}}) : route.fulfill({json:{ok:true,videos:{data:[{author_name:"万龙测试创作者",audit_result:"审核通过",latest_metric:{play_count:123}}],meta:{total:1}}}});
       }
-      if(!url.includes("/samo/status?table=")) return route.continue();
+      if(!url.includes("/status?table=")) return route.continue();
       const destination = new URL(url);
+      assert.equal(destination.origin, "https://h3reader.ali.trih.top");
+      assert.match(destination.pathname, /^\/public\/bitable\/[^/]+\/status$/);
       assert.ok(destination.searchParams.get("table") === (local.confirmationTable ?? config.confirmationTable));
       assert.ok(decodeURIComponent(destination.pathname.split("/")[3]) === requestApp);
       const {action,UID,项目,期次}=req.postDataJSON();

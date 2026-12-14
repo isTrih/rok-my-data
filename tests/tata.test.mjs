@@ -2,57 +2,47 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
-import { aggregateTata, fetchTataPools, ranking } from "../server/tata.js";
-import handler from "../edge-functions/api/[[default]].js";
-
-const passed = { audit_result: "审核通过" };
-const video = (uid, play, tag, audit_result = "审核通过") => ({ author_uid: uid, latest_play_count: play, audit_extra: { extra_tag: tag }, audit_result });
-const livesFor = (uid, days = 16, seconds = 10800, pv = 1500) => Array.from({ length: days }, (_, i) => ({ ...passed, anchor_uid: uid, start_time: `2026-10-${String(i + 1).padStart(2, "0")}T12:00:00`, live_duration_seconds: seconds, live_exposure_pv: pv, acu: i === 0 ? null : 10 }));
 async function loadTs(path) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
   const outputText = stripTypeScriptTypes(source);
   return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 }
 
-test("categories use latest snapshots, only passed content and exact tags", () => {
-  const p = aggregateTata([video("a", 100, "攻略"), video("a", 200, { type: "text", value: "攻略" }), video("b", 400, ["二创"]), video("c", 999, "攻略", "审核中"), video("d", 50, "其他")], []);
-  assert.equal(p.video.total, 750);
-  assert.equal(p.strategy.total, 300);
-  assert.equal(p.creative.total, 400);
-  assert.equal(p.strategy.participants, 1);
-  assert.equal(JSON.stringify(p).includes("author_uid"), false);
+test("public period list revalidates and scopes by project without credentials", async t => {
+  const { fetchPeriods } = await loadTs("../src/lib/api.ts");
+  const rows = [1, 2, 3, 3].map((project_id, i) => ({project_id, activity_period_id:60+i, period:"P"+i}));
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url,"https://autoxingtu.api.ali.trih.top/api/v1/queries/public/projects");
+    assert.equal(init.method,"GET");
+    assert.equal(init.credentials,"omit");
+    assert.equal(init.cache,"no-cache");
+    assert.equal(init.headers,undefined);
+    return Response.json(rows);
+  });
+  assert.deepEqual(await fetchPeriods(3), [rows[3],rows[2]]);
 });
 
-test("qualification includes exact day/hour/PV boundaries and excludes any below threshold", () => {
-  const rows = [...livesFor("equal", 15, 45 * 3600 / 15, 20000 / 15), ...livesFor("yes"), ...livesFor("days", 14), ...livesFor("hours", 16, (45 * 3600 - 1) / 16), ...livesFor("pv", 16, 10800, 19999 / 16), ...livesFor("pending").map(row => ({ ...row, audit_result: "审核中" }))];
-  const p = aggregateTata([], rows);
-  assert.equal(p.eligibleLive.participants, 2);
-  assert.equal(Math.round(p.eligibleLive.total), 44000);
-  assert.equal(Math.round(p.live.total), 20000 + 24000 + 21000 + 24000 + 19999);
-  assert.equal(p.acu.cutoffs[0].value, 10);
-});
-
-test("rank cutoffs cover ties, fewer than N participants and empty pools", () => {
-  assert.deepEqual(ranking([]).cutoffs.map(c => c.value), [null, null, null]);
-  assert.deepEqual(ranking([100, 90, 90, 80, 0]).cutoffs.map(c => c.value), [90, 80, 80]);
-});
-
-test("server traverses every page, limits scope to project 3 period, and rejects broken cursors", async () => {
-  const calls = [];
-  const upstream = async path => {
-    calls.push(path);
-    if (path.endsWith("projects")) return [{ project_id: 3, activity_period_id: 30 }, { project_id: 1, activity_period_id: 10 }];
-    if (path.endsWith("contents")) return [{ activity_period_id: 30, content_config_id: 31 }, { activity_period_id: 10, content_config_id: 11 }];
-    if (path.includes("with-metrics")) return path.endsWith("offset=0") ? Array.from({ length: 500 }, () => video("a", 1, "攻略")) : [video("b", 10, "二创")];
-    return { data: livesFor("a", 1), meta: { has_more: !path.includes("cursor="), next_cursor: "page2" } };
-  };
-  const p = await fetchTataPools(30, upstream);
-  assert.equal(p.video.total, 510);
-  assert.equal(p.live.total, 3000);
-  assert.equal(calls.some(path => path.includes("content_config_id=11")), false);
-  assert.ok(calls.filter(path => path.includes("with-metrics")).every(path => new URL(path, "https://local.test").searchParams.get("metrics_mode") === "latest"));
-  await assert.rejects(fetchTataPools(10, upstream), /期数不属于/);
-  await assert.rejects(fetchTataPools(30, async path => path.includes("live-sessions") ? { data: [], meta: { has_more: true } } : upstream(path)), /分页数据不完整/);
+test("one public summary per project, no author key or audit filters", async t => {
+  const { fetchRokSummary, fetchTataPools } = await loadTs("../src/lib/api.ts");
+  const rok = { total_play_count:1499144, total_live_exposure_pv:55132 };
+  const pool = { total:123, participants:1, cutoffs:[{top:3,value:123}] };
+  const tata = {strategy:pool, creative:pool, acu:pool, live:{total:10}, eligibleLive:{total:0,participants:0}};
+  const requests = [];
+  const replies = [{summary:rok}, tata, {summary:tata}, {summary:{}}, {}];
+  t.mock.method(globalThis,"fetch",async (url,init) => {
+    assert.equal(url,"https://autoxingtu.api.ali.trih.top/api/v1/queries/public/summary");
+    assert.equal(init.method,"POST");
+    assert.equal(init.credentials,"omit");
+    assert.deepEqual(init.headers,{"content-type":"application/json"});
+    requests.push(JSON.parse(init.body));
+    return Response.json(replies.shift());
+  });
+  assert.deepEqual(await fetchRokSummary(68),rok);
+  assert.deepEqual(await fetchTataPools(61),tata);
+  assert.deepEqual(requests,[{project_id:1,activity_period_id:68},{project_id:3,activity_period_id:61}]);
+  assert.deepEqual(await fetchTataPools(61),tata);
+  await assert.rejects(fetchTataPools(61),/格式异常/);
+  await assert.rejects(fetchRokSummary(68),/格式异常/);
 });
 
 test("creator search paginates video and live lists independently and sends the selected project", async () => {
@@ -91,10 +81,11 @@ test("ROK and Tata form, creators and snapshots are isolated while old ROK keys 
   assert.equal(storage.loadSnapshot("same", 30, 3).playCount, 200);
 });
 
-test("effective live days sum passed sessions and require more than one hour", async () => {
+test("effective live days sum passed sessions and include exactly one hour", async () => {
   const { aggregateLiveDays } = await loadTs("../src/lib/metrics.ts");
   const two = [{ start_time: "2026-10-01T10:00:00", live_duration_seconds: 1800 }, { start_time: "2026-10-01T11:00:00", live_duration_seconds: 1800 }];
-  assert.equal(aggregateLiveDays(two).get("2026-10-01").valid, false);
+  assert.equal(aggregateLiveDays([two[0], {...two[1],live_duration_seconds:1799}]).get("2026-10-01").valid, false);
+  assert.equal(aggregateLiveDays(two).get("2026-10-01").valid, true);
   assert.equal(aggregateLiveDays([...two, { start_time: "2026-10-01T12:00:00", live_duration_seconds: 1 }]).get("2026-10-01").valid, true);
 });
 
@@ -114,14 +105,6 @@ test("missing ACU is excluded from weighted denominator and route resolution is 
   assert.equal(resolveProject("/rok", "?period=3&act=61"), null);
   for (const search of ["", "?act=61", "?period=3", "?period=3&act=no", "?period=3&act=61&act=10", "?period=3&period=1&act=61", "?period=03&act=61"]) assert.equal(resolveProject("/q", search), null);
   assert.equal(resolveProject("/tata", "?period=1&act=61"), null);
-});
-
-test("aggregate endpoint rejects invalid input and retains existing API method allowlist", async () => {
-  const call = (path, method, body) => handler({ request: new Request(`https://local.test${path}`, { method, body }), env: { auth: "test-only" } });
-  assert.equal((await call("/api/tata/pools", "GET")).status, 405);
-  assert.equal((await call("/api/tata/pools", "POST", "{}")).status, 400);
-  assert.equal((await call("/api/tata/pools", "POST", "broken")).status, 400);
-  assert.equal((await call("/api/unknown", "GET")).status, 404);
 });
 
 test("act links accept only positive safe integer IDs", async () => {

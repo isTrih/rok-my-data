@@ -1,4 +1,3 @@
-import { request } from "./api";
 import type { VideoRow } from "./types";
 
 export interface RankingPool {
@@ -6,15 +5,12 @@ export interface RankingPool {
   cutoffs: { top: number; value: number | null }[];
 }
 export interface TataPools {
-  video: RankingPool & { total: number };
   strategy: RankingPool & { total: number };
   creative: RankingPool & { total: number };
-  live: RankingPool & { total: number };
+  live: { total: number };
   acu: RankingPool;
   eligibleLive: { total: number; participants: number };
-  updatedAt: string;
 }
-export const fetchTataPools = (activityPeriodId: number) => request<TataPools>("/api/tata/pools", { activity_period_id: activityPeriodId });
 
 export function hasTag(row: VideoRow, tag: string): boolean {
   let value = row.extra_tag ?? row.audit_extra?.extra_tag;

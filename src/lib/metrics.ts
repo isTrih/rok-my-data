@@ -3,7 +3,7 @@ import type { AuditStage, LiveRow, SearchResponse, VideoRow } from "./types";
 const PASSED = "审核通过";
 const REJECTED = "审核不通过";
 
-/** 有效直播日：单日过审时长累计超过 1 小时。 */
+/** 有效直播日：单日过审时长累计达到 1 小时。 */
 export const VALID_DAY_SECONDS = 3600;
 
 /**
@@ -74,7 +74,7 @@ export function aggregateLiveDays(lives: LiveRow[]): Map<string, LiveDayStat> {
     stat.seconds += live.live_duration_seconds ?? 0;
     stat.sessions += 1;
     stat.pv += live.live_exposure_pv ?? 0;
-    stat.valid = stat.seconds > VALID_DAY_SECONDS;
+    stat.valid = stat.seconds >= VALID_DAY_SECONDS;
     days.set(date, stat);
   }
   return days;
