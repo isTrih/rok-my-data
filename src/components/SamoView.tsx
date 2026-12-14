@@ -41,7 +41,7 @@ export function SamoView({ form, error, bill, result, empty, onBack }: Props) {
     {bill ? <Receipt bill={bill} onBack={onBack}/> : <>
       <header className="samo-hero">
         <img src={mapUrl} alt="" />
-        <div className="samo-hero-title"><p>万龙觉醒</p><h1>创作者结算查询</h1></div>
+        <div className="samo-hero-title"><p>万龙觉醒</p><h1>创作者数据查询</h1></div>
         <Compass />
       </header>
       <section className="samo-query" aria-label="活动查询">
@@ -50,7 +50,7 @@ export function SamoView({ form, error, bill, result, empty, onBack }: Props) {
         {empty && <p className="samo-empty" role="status">该期未查到记录，请核对创作者UID和活动期次。</p>}
       </section>
       {result && <SamoResults result={result}/>}
-      {result && !error && <SamoConfirmation snapshot={result.snapshot} subject="作品审核数据" />}
+      {result && !error && <SamoConfirmation snapshot={result.snapshot} kind="data" subject="作品审核数据" />}
     </>}
   </main>;
 }
@@ -155,7 +155,7 @@ function Receipt({ bill, onBack }: { bill: SamoBill; onBack: () => void }) {
           {failed && <button onClick={() => void load()}>明细暂不可用，点击重试</button>}
           {details && (details.empty ? <p>本期暂无作品审核明细</p> : <SamoResults result={details} embedded/>)}
         </details>
-        <SamoConfirmation snapshot={bill} subject={settlements.length ? "奖金和数据" : "特殊处理记录"}/>
+        <SamoConfirmation snapshot={bill} kind={settlements.length ? "bonus" : "data"} subject={settlements.length ? "奖金" : "特殊处理记录"}/>
       </div>
     </article>
   </>;

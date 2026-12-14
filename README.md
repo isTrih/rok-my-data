@@ -4,7 +4,9 @@ React + Vite + TypeScript 前端。浏览器直连星图和 3h-reader。EdgeOne 
 
 ## 查询入口
 
-- `/q?period=3&act=61`：塔塔（项目3）指定期次，页面内禁止切换期次。
+所有项目只显示链接中 `act` 指定的期次，页面内不能切换期次。
+
+- `/q?period=3&act=61`：塔塔（项目3）指定期次。
 - `/q?period=1&act=10`：ROK（项目1）指定期次。
 - `/q?period=2&act=69`：万龙觉醒第十九期。输入活动发放的创作者UID，按 `audit_extra.key` 精确查询该期的视频、直播及审核明细。
   页头地图取自[万龙觉醒国服官网](https://callofdragons.lilith.com/)的[大陆地图原图](https://lilithimage.lilithcdn.com/wbpages/callofdragons/mp/activity/map_loading.jpg)。
@@ -96,10 +98,13 @@ npm run test:browser
 
 确认按钮随长页面滚动悬浮在视口底部，到达正文末尾时停靠在内容下方。成功查询后按实际展示内容二次确认，切换 UID 或期次时移除旧结果和确认入口。结算服务异常时暂不提交确认，可重新查询。
 
-仅万龙觉醒（period=2）页面调用确认接口并显示确认按钮。确认表需要五个文本字段：期次（act 的十进制文本）、项目（SAMO）、UID（活动发放的原始 key）、已查询、已确认。首次查询写入已查询为“是”，已确认留空。确认只更新匹配行。重复匹配时停止写入，需先合并重复行。
+仅万龙觉醒（period=2）调用 3h-reader 的 `POST /public/bitable/{app_token}/status?table={table_id}`，传入 action、期次、项目和 UID。多维表格和子表 ID 由前端指定。后端校验白名单并按项目、期次和 UID 定位原记录。先部署新后端，再发布前端。
 
-- 部署 3h-reader 的通用接口 `POST /public/bitable/{app_token}/status?table={table_id}`。服务端按请求中的项目、期次和 UID 匹配记录，缓存也按项目隔离。请求体包含 action（query、status、confirm）、期次、项目和 UID，不带 token。应用须有读取、新增、编辑和订阅变更的权限。多维表格 ID 和确认子表 ID 由浏览器指定。服务端只沿用 PUBLIC_WRITE_APP_TOKENS 多维表格白名单并校验飞书表结构，不需要配置专用应用和确认表变量。飞书应用还需有读取字段列表的权限。确认表只保留上述五个可编辑文本列，可以另带自动编号、创建和修改人、时间等系统列。
+- 有结算（包括零元）时发送 query_bonus，累加「奖金已查询」，显示「确认奖金」。
+- 没有结算时，按北京时间判断期次名称中的月份。仅次月发送 query_data，累加「数据已查询」，显示「确认数据」。例如 12 月对应次年 1 月。只有特殊处理时也按此规则。无年份的期次只按月份匹配。
+- 其余月份或无法识别月份时发送 query_daily，累加「日常查询」，不显示确认按钮。三个计数均为数字。仅在成功展示结果时计一次，状态同步、切回页面、确认和展开详情不计次。
+- confirm_data 和 confirm_bonus 分别更新「数据确认」「奖金确认」为“是”，互不影响。status 只读。前端按月份控制入口，后端不验证活动月份。
 - 持有 UID 的人可以提交确认。确认状态只表明收到提交，不能证明操作者身份。飞书变更事件立即使对应表缓存失效，状态缓存最长 30 秒，确认前重新查表。单进程按表加锁，多实例时需额外处理跨实例并发新增。
 
-- 确认服务须可通过 HTTPS 访问。页面每 15 秒以及恢复可见、恢复网络、pageshow 时同步状态。
+- 确认服务须可通过 HTTPS 访问。有确认入口时每 15 秒以及恢复可见、恢复网络、pageshow 时同步状态。
 - 前端 src/bitable.json 的 appToken 是飞书多维表格的唯一标识（Base ID），对应飞书 API 的 app_token。confirmationTable 和 logTable 分别是确认表和日志表的子表 ID（table_id）。这三个值只用于定位表格，飞书 API 的访问凭证由服务端独立管理。两张表必须不同。appToken 为空时依次读取本地 src/bitable.local.json 和前端构建变量 VITE_BITABLE_APP_TOKEN。本地 JSON 可覆盖两个表 ID。未配置时跳过日志并停用确认，其他查询仍可用。上述标识在构建后对访客可见，不可填入上游认证或写入密钥。

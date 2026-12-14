@@ -2,6 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
+const { isDataConfirmationMonth } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(await readFile(new URL("../src/lib/samoPeriod.ts", import.meta.url), "utf8"))).toString("base64"));
+
+test("SAMO data confirmation is limited to the next Beijing calendar month", () => {
+  for (const period of ["万龙12月19期","十二月第十九期","2026年12月","26年１２月"]) {
+    assert.equal(isDataConfirmationMonth(period, Date.parse("2026-12-31T15:59:59Z")), false);
+    assert.equal(isDataConfirmationMonth(period, Date.parse("2026-12-31T16:00:00Z")), true);
+    assert.equal(isDataConfirmationMonth(period, Date.parse("2027-01-31T15:59:59Z")), true);
+    assert.equal(isDataConfirmationMonth(period, Date.parse("2027-01-31T16:00:00Z")), false);
+  }
+  for (const period of ["未指定","0月","13月","2025年12月","2027年12月"]) {
+    assert.equal(isDataConfirmationMonth(period, Date.parse("2027-01-05")), false);
+  }
+  assert.equal(isDataConfirmationMonth("万龙11月18期", Date.parse("2026-12-14")), true);
+  assert.equal(isDataConfirmationMonth("万龙01月", Date.parse("2027-02-28")), true);
+});
 const api = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(await readFile(new URL("../src/lib/api.ts", import.meta.url), "utf8"))).toString("base64"));
 
 test("browser searches go directly to the public API with no token and retain leading zeroes", async t => {

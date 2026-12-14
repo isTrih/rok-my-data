@@ -188,17 +188,12 @@ export function QueryPage({ project }: { project: Project }) {
       periodsLoading={periodsLoading}
       credentialLabel={isSamo ? "创作者UID" : isTata ? "创作者 ID" : "创作营密钥"}
       showFieldLabels={isSamo}
+      submitLabel={isSamo ? "查询数据" : "立即查询"}
       activityPeriodId={activityPeriodId}
       loading={loading}
       onValueChange={value => {
         if (isSamo) { setResult(null); setError(null); setPhase("idle"); }
         setKeyword(value);
-      }}
-      onPeriodChange={id => {
-        setActivityPeriodId(id); setResult(null); setBill(null); setPhase("idle"); setTataPools(null); setError(null);
-        const url = new URL(window.location.href);
-        url.searchParams.set("act", String(id));
-        window.history.replaceState(null, "", url);
       }}
       onSubmit={runQuery}
     />

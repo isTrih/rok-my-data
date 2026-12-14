@@ -13,7 +13,8 @@ try {
   for (const width of [390, 1440, 320]) {
     const page = await browser.newPage({ viewport: { width, height: 850 }, reducedMotion:"reduce", ...(width < 600 ? {isMobile:true, hasTouch:true, userAgent:"Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 MicroMessenger/8.0.50"} : {}) });
     page.setDefaultTimeout(5000);
-    let confirmed = false, logs = 0, detailCalls = 0, fail = true;
+    await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+08:00"));
+    let dataConfirmed = false, confirmed = false, logs = 0, detailCalls = 0, fail = true;
     const actions = [];
     let requestApp;
     await page.route("**/*", route => {
@@ -63,14 +64,16 @@ try {
       const {action,UID,项目,期次}=req.postDataJSON();
       assert.equal(项目,"SAMO");assert.equal(期次,"67");assert.ok(!req.headers().authorization);
       actions.push(action);
-      if(action==="confirm" && fail){fail=false;return route.fulfill({status:503,json:{}});}
-      if(action==="confirm")confirmed=true;
-      return route.fulfill({json:{data:{queried:true,confirmed:UID==="00001" && confirmed}}});
+      if(action==="confirm_bonus" && fail){fail=false;return route.fulfill({status:503,json:{}});}
+      if(action==="confirm_bonus")confirmed=true;
+      if (action === "confirm_data") dataConfirmed = true;
+      assert.ok(["query_daily","query_data","query_bonus","status","confirm_bonus","confirm_data"].includes(action));
+      return route.fulfill({json:{data:{data_queries:1,bonus_queries:1,data_confirmed:UID==="00005" && dataConfirmed,bonus_confirmed:UID==="00001" && confirmed}}});
     });
     const click = name => page.getByRole("button", { name, exact: true }).click();
     const start = async uid => {
       await page.getByRole("textbox").fill(uid);
-      await click("立即查询");
+      await click("查询数据");
       await page.getByRole("heading",{name:"创作者结算单"}).waitFor();
     };
     await page.goto(server.resolvedUrls.local[0] + "q?period=2&act=67");
@@ -79,22 +82,22 @@ try {
     await page.getByText("特殊处理").waitFor();
     assert.equal(await page.locator(".bill-lines dd").count(),0);
     assert.equal(await page.getByText("¥9,999.00").count(),0);
-    await page.getByRole("button",{name:"确认数据"}).waitFor();
+    await page.getByRole("button",{name:"确认奖金"}).waitFor();
     assert.equal(detailCalls,0);
     await page.screenshot({path:"artifacts/bill-live-"+width+".png",fullPage:true});
     await page.locator("summary").click();
     await page.getByText("本期暂无作品审核明细").waitFor();
     await page.locator("summary").click();
-    await click("确认数据");await page.screenshot({path:"artifacts/confirm-"+width+".png"});await click("返回核对");assert.deepEqual(actions,["query"]);
-    await click("确认数据");await click("确认提交");await click("重新同步");
-    await click("确认数据");await click("确认提交");await page.getByText("已确认").waitFor();
-    await page.reload();await start("00001");await page.getByText("已确认").waitFor();
+    await click("确认奖金");await page.screenshot({path:"artifacts/confirm-"+width+".png"});await click("返回核对");assert.deepEqual(actions,["query_bonus"]);
+    await click("确认奖金");await click("确认提交");await click("重新同步");
+    await click("确认奖金");await click("确认提交");await page.getByText("奖金已确认").waitFor();
+    await page.reload();await start("00001");await page.getByText("奖金已确认").waitFor();
     confirmed=false;
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
-    await page.getByRole("button",{name:"确认数据"}).waitFor();
+    await page.getByRole("button",{name:"确认奖金"}).waitFor();
     await page.locator(".bill-nav button").click(); await start("00002");
     await page.getByText("¥8,500.00").waitFor();
-    await page.getByRole("button",{name:"确认数据"}).waitFor();
+    await page.getByRole("button",{name:"确认奖金"}).waitFor();
     assert.equal(await page.getByText("特殊处理").count(),0);
     await page.screenshot({path:"artifacts/bill-video-"+width+".png",fullPage:true});
     await page.locator("summary").click();await page.getByText("视频数据",{exact:true}).waitFor();
@@ -102,7 +105,7 @@ try {
     assert.equal(await page.locator(".bill-lines dd").count(),0);
     await page.locator(".bill-nav button").click();await start("00003");
     await page.getByText("¥11,100.00").waitFor();
-    await page.getByRole("button",{name:"确认数据"}).waitFor();
+    await page.getByRole("button",{name:"确认奖金"}).waitFor();
     assert.deepEqual(await page.locator(".bill-lines dd").allTextContents(),["¥4,100.00","¥7,000.00"]);
     const shortGap = await page.evaluate(() => document.querySelector(".samo-action").getBoundingClientRect().top - document.querySelector(".bill-details").getBoundingClientRect().bottom);
     assert.ok(shortGap >= 0 && shortGap <= 18, "Short receipts should have an inline action");
@@ -111,7 +114,7 @@ try {
     await page.getByText("直播 ACU 排名").waitFor();
     await page.getByText("视频数据",{exact:true}).waitFor();
     await page.screenshot({path:"artifacts/bill-details-"+width+".png",fullPage:true});
-    const confirmButton = page.getByRole("button", { name:"确认数据" });
+    const confirmButton = page.getByRole("button", { name:"确认奖金" });
     const position = await confirmButton.boundingBox();
     assert.ok(Math.abs(position.y + position.height - (850 - 14)) < 1);
     await page.evaluate(() => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
@@ -123,22 +126,26 @@ try {
     const endGap = await page.evaluate(() => document.querySelector(".samo-action").getBoundingClientRect().top - document.querySelector(".bill-details").getBoundingClientRect().bottom);
     assert.ok(endGap >= 0 && endGap <= 18, "Button should dock below the last row");
     await page.screenshot({path:"artifacts/samo-docked-"+width+".png"});
-    await click("确认数据"); await click("返回核对");
+    await click("确认奖金"); await click("返回核对");
     await page.evaluate(() => window.scrollTo(0,0));
     await page.locator(".bill-nav button").click();await start("00004");
     await page.getByText("千川刷量").waitFor();
-    await page.getByRole("button",{name:"确认数据"}).waitFor();
+    await page.getByRole("button",{name:"确认奖金"}).waitFor();
     assert.deepEqual(await page.locator(".bill-lines dd").allTextContents(),["¥721.07"]);
     await page.screenshot({path:"artifacts/bill-adjusted-"+width+".png",fullPage:true});
     assert.equal(logs,5);assert.equal(detailCalls,3);
     const back = () => page.locator(".bill-nav button").click();
-    const submit = async key => { await page.getByRole("textbox").fill(key); await click("立即查询"); };
+    const submit = async key => { await page.getByRole("textbox").fill(key); await click("查询数据"); };
     await back();
     await submit("00005");
     await page.getByRole("heading",{name:"视频数据"}).waitFor();
     await click("确认数据");
     await page.getByText("请核对本期作品审核数据。", {exact:false}).waitFor();
-    await click("返回核对");
+    await click("确认提交");
+    await page.getByText("数据已确认").waitFor();
+    assert.equal(actions.at(-1), "confirm_data");
+    assert.equal(actions.filter(a=>a==="query_data").length,1);
+    assert.equal(actions.filter(a=>a==="query_bonus").length,5);
     assert.equal(await page.locator(".bill, .bill-details").count(),0);
     await submit("00006");
     await page.getByText("结算信息暂时无法读取，以下为作品审核数据。").waitFor();
@@ -156,9 +163,20 @@ try {
     await click("返回核对");
     await back();
     await start("00009");
-    await page.getByRole("button",{name:"确认数据"}).waitFor();
+    await page.getByRole("button",{name:"确认奖金"}).waitFor();
     assert.equal(await page.locator(".bill-split > i").count(),3);
     await page.screenshot({path:"artifacts/bill-rewards-"+width+".png"});
+    await back();
+    await page.clock.setFixedTime(new Date("2027-01-01T00:00:00+08:00"));
+    for (let i=1; i<=2; i++) {
+      const counted = page.waitForRequest(req => req.url().includes("/status?") && req.postDataJSON().action==="query_daily");
+      await submit("00005");
+      await counted;
+      await page.getByRole("heading",{name:"视频数据"}).waitFor();
+      assert.equal(await page.locator(".samo-confirm").count(),0);
+      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      assert.equal(actions.filter(a=>a==="query_daily").length,i);
+    }
     await page.close();console.log("Receipt, details, confirmation passed at",width);
   }
 } finally { await browser?.close(); await server.close(); }

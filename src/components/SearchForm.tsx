@@ -2,18 +2,17 @@ import clsx from "clsx";
 import type { SavedCreator } from "../lib/storage";
 import type { ProjectPeriod } from "../lib/types";
 
-/** 查询表单：创作营密钥 + 期数。 */
+/** ROK 和 SAMO 仅展示链接指定的活动期次。 */
 export function SearchForm({
   value,
   savedCreators,
   periods,
-  periodsLoading = false,
   credentialLabel = "创作营密钥",
+  submitLabel = "立即查询",
   showFieldLabels = false,
   activityPeriodId,
   loading,
   onValueChange,
-  onPeriodChange,
   onSubmit,
 }: {
   value: string;
@@ -21,13 +20,14 @@ export function SearchForm({
   periods: ProjectPeriod[];
   periodsLoading?: boolean;
   credentialLabel?: string;
+  submitLabel?: string;
   showFieldLabels?: boolean;
   activityPeriodId: number | null;
   loading: boolean;
   onValueChange: (next: string) => void;
-  onPeriodChange: (next: number) => void;
   onSubmit: () => void;
 }) {
+  const currentPeriod = periods.find(item => item.activity_period_id === activityPeriodId);
   return (
     <form
       className="space-y-2.5"
@@ -36,6 +36,9 @@ export function SearchForm({
         onSubmit();
       }}
     >
+      <p className={clsx("text-sm text-ink-soft", !showFieldLabels && "text-center")}>
+        活动期次 <strong className="ml-1 font-semibold text-brand">{currentPeriod?.period}</strong>
+      </p>
       {savedCreators.length > 0 ? (
         <label className="block space-y-1 text-sm text-ink-soft">
           <span>选择历史查询姓名</span>
@@ -74,23 +77,6 @@ export function SearchForm({
           />
         </label>
 
-        <label className="sm:w-52">
-          <span className={showFieldLabels ? "samo-field-label" : "sr-only"}>{showFieldLabels ? "活动期次" : "选择期数"}</span>
-          <select
-            value={activityPeriodId ?? ""}
-            onChange={event => onPeriodChange(Number(event.target.value))}
-            disabled={loading || periods.length === 0}
-            className="w-full rounded-lg border border-brand/25 bg-white/80 px-3 py-2.5 text-sm text-ink disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            {periods.length === 0 ? <option value="">{periodsLoading ? "期数加载中…" : "暂无可选期数"}</option> : null}
-            {periods.map(period => (
-              <option key={period.activity_period_id} value={period.activity_period_id}>
-                {period.period}
-              </option>
-            ))}
-          </select>
-        </label>
-
         <button
           type="submit"
           aria-busy={loading}
@@ -101,7 +87,7 @@ export function SearchForm({
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
           )}
         >
-          {loading ? "查询中…" : "立即查询"}
+          {loading ? "查询中…" : submitLabel}
         </button>
       </div>
     </form>

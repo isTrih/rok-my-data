@@ -7,7 +7,11 @@ const baseUrl = process.env.PREVIEW_URL || "http://127.0.0.1:3000";
 const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}) });
 await mkdir("artifacts", { recursive: true });
 const periods = [{ project_id: 1, activity_period_id: 10, period: "ROK 第一期" }, { project_id: 3, activity_period_id: 30, period: "塔塔 第一期" }, { project_id: 3, activity_period_id: 31, period: "塔塔 第二期" }];
-periods.push({ project_id: 2, activity_period_id: 69, period: "十二月第十九期" });
+periods.push(
+  { project_id: 1, activity_period_id: 11, period: "ROK 第二期" },
+  { project_id: 2, activity_period_id: 69, period: "十二月第十九期" },
+  { project_id: 2, activity_period_id: 70, period: "一月第二十期" },
+);
 const videos = [
   { video_id: "1", author_uid: "a", author_name: "测试创作者", audit_result: "审核通过", audit_extra: { extra_tag: "攻略" }, latest_metric: { play_count: 12000 } },
   { video_id: "2", author_uid: "a", author_name: "测试创作者", audit_result: "审核通过", audit_extra: { extra_tag: "二创" }, latest_metric: { play_count: 4000 } },
@@ -41,7 +45,7 @@ try {
       }
       assert.match(new URL(req.url()).pathname, /^\/public\/bitable\/[^/]+\/status$/);
       statusRequests.push(req.postDataJSON());
-      return route.fulfill({ json: {data:{queried:true,confirmed:false}} });
+      return route.fulfill({ json: {data:{data_queries:1,bonus_queries:0,data_confirmed:false,bonus_confirmed:false}} });
     });
     await page.route("**/api/**", async route => {
       const path = new URL(route.request().url()).pathname;
@@ -212,7 +216,9 @@ try {
     assert.equal(await page.locator('.tata-result-head').count(), 0);
     mode = "normal";
     await page.goto(new URL("/q?period=1&act=10", baseUrl).href);
-    await page.locator('select').selectOption("10");
+    await page.getByText("ROK 第一期", { exact: true }).waitFor();
+    assert.equal(await page.locator("form select").count(), 0);
+    assert.equal(await page.getByText("ROK 第二期").count(), 0);
     assert.equal(await page.locator("input").inputValue(), "");
     await page.locator("input").fill("rok-only");
     await page.getByRole("button", { name: "立即查询" }).click();
@@ -223,8 +229,12 @@ try {
     assert.deepEqual(logs.at(-1), ["ROK", "10", "rok-only"]);
     assert.equal(statusRequests.length, 0);
     assert.equal(await page.getByRole("button", { name: "确认数据" }).count(), 0);
+    await page.clock.setFixedTime(new Date("2027-01-02T00:00:00+08:00"));
     await page.goto(new URL("/q?period=2&act=69", baseUrl).href);
-    await page.getByRole("heading", { name: "创作者结算查询" }).waitFor();
+    await page.getByRole("heading", { name: "创作者数据查询" }).waitFor();
+    await page.getByText("十二月第十九期", { exact: true }).waitFor();
+    assert.equal(await page.locator("form select").count(), 0);
+    assert.equal(await page.getByText("一月第二十期").count(), 0);
     const uidField = page.getByRole("textbox", { name: "创作者UID", exact: true });
     assert.equal(await uidField.inputValue(), "");
     assert.equal(await uidField.getAttribute("placeholder"), "请输入创作者UID");
@@ -233,7 +243,7 @@ try {
     const samoRequests = [];
     page.on("request", req => { if (req.url().endsWith("/audit-extra/search")) samoRequests.push(req); });
     await uidField.fill("samo-test");
-    await page.getByRole("button", { name: "立即查询" }).click();
+    await page.getByRole("button", { name: "查询数据" }).click();
     await page.getByRole("region", {name:"查询结果"}).waitFor();
     assert.equal(await page.locator(".bill, .bill-details").count(),0);
     await page.getByRole("heading", { name: "视频数据" }).waitFor();
@@ -244,14 +254,14 @@ try {
     assert.equal(queriedProject, 2);
     assert.deepEqual(logs.at(-1), ["SAMO", "69", "samo-test"]);
     await page.getByRole("button", { name: "确认数据" }).waitFor();
-    assert.deepEqual(statusRequests[0], {action: "query", 项目: "SAMO", 期次: "69", UID: "samo-test"});
+    assert.deepEqual(statusRequests[0], {action: "query_data", 项目: "SAMO", 期次: "69", UID: "samo-test"});
     assert.equal(await page.getByText("2 / 3", { exact: true }).count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: "artifacts/samo-results-" + width + ".png", fullPage: true });
     await uidField.fill("other");
     assert.equal(await page.locator(".samo-confirm").count(),0);
     mode = "empty";
-    await page.getByRole("button", { name: "立即查询" }).click();
+    await page.getByRole("button", { name: "查询数据" }).click();
     await page.getByText("该期未查到记录，请核对创作者UID和活动期次。").waitFor();
     await page.goto(new URL("/q?period=2&act=30", baseUrl).href);
     await page.getByRole("heading", { name: "当前无法访问，请检查链接是否有误。" }).waitFor();
