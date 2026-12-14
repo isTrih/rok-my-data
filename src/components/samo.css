@@ -5,7 +5,7 @@ html[data-project="samo"] {
   --color-brand-soft: #a68d57;
   --color-parchment: #fffefa;
   --color-parchment-deep: #ecede5;
-  background: #f3f3ed;
+  scroll-padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
 }
 
 .samo-page {
@@ -60,7 +60,6 @@ html[data-project="samo"] {
 .samo-results dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .samo-results dd { margin-top: 4px; font-size: clamp(19px, 3vw, 24px); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .samo-results .pending-details { padding-top: 0; background: white; box-shadow: none; border-color: #d8dcd1; }
-.samo-confirm { margin-top: 24px; padding: 18px; background: #eef2e9; color: #254a3d; border-radius: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; overflow-wrap: anywhere; }
 .samo-confirm p, .samo-confirm span { color: #52635b; font-size: 14px; margin-top: 4px; }
 .samo-confirm button { padding: 10px 18px; min-height: 44px; color: white; background: #254a3d; font-weight: 600; border-radius: 5px; cursor: pointer; }
 .samo-confirm button:disabled { opacity: .65; cursor: wait; }
@@ -96,80 +95,146 @@ html[data-project="samo"] {
 .samo-hero .samo-compass { width: clamp(68px, 17vw, 110px); color: #785e32; opacity: .78; }
 .samo-query { box-shadow: 0 18px 50px #183d2910; }
 .samo-query form > div label { min-width: 0; }
-.bill-nav { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 12px; color: #345446; font-size: 14px; }
-.bill-nav strong { font-family: SimSun, serif; font-size: 18px; letter-spacing: .16em; }
-.bill-nav button { min-height: 40px; cursor:pointer; font-weight:600; }
-.bill { position:relative; background:#fffef9; box-shadow: 0 24px 60px #243b301a,0 3px 8px #243b3009; border-radius:10px 10px 0 0; overflow-wrap:anywhere; font-variant-numeric: tabular-nums; }
-.bill::after { content:""; position:absolute; inset:100% 0 auto; height:10px; background:conic-gradient(from 315deg at 50% 100%,#fffef9 90deg,transparent 0) 0 0 / 20px 10px repeat-x; }
-.bill-head { position:relative; isolation:isolate; border-radius:inherit; background:#173f34; color:#fffbed; text-align:center; padding:20px 12px 22px; overflow:hidden; }
-.bill-head::before { content:""; position:absolute; inset:0; background: url("../../public/samo/tamaris-map.webp") center 52% / cover; mix-blend-mode:luminosity; opacity:.16; z-index:-1; }
-.bill-head .samo-compass { color:#e1c991; width:48px; margin:0 auto 4px; }
-.bill-head h1 { font: 700 clamp(24px,5vw,30px)/1.4 SimSun,serif; letter-spacing:.15em; text-indent:.15em; }
-.bill-head p { display:flex; align-items:center; justify-content:center; gap:14px; color:#f0dfba; letter-spacing:.08em; margin-top:6px; font-size:14px; }
-.bill-head p::before,.bill-head p::after { content:""; width:36px; height:1px; background:#e6d3a57a; }
-.bill-main { padding:0 clamp(20px, 6vw, 46px) 28px; }
-.bill-id,.bill-lines div { display:flex; align-items:baseline; justify-content:space-between; gap:6px 16px; flex-wrap:wrap; }
-.bill-id { padding:20px 0 17px; border-bottom:1px dashed #c8cec2; }
-.bill-id strong { font-size:17px; }
-.bill-id span { font-size:13px; color:#637069; font-family:Consolas,monospace; }
-.bill-total { text-align:center; padding:25px 0 28px; color:#174338; }
-.bill-total p { font-size:14px; letter-spacing:.12em; color:#566960; font-weight:600; }
-.bill-total strong { display:block; margin-top:6px; font:650 clamp(40px,10vw,56px)/1.14 Arial,sans-serif; letter-spacing:-.035em; }
-.bill-total strong::first-letter { font-size:.63em; margin-right:5px; }
-.bill-total h2 { margin-top:12px; font-size:22px; font-weight:600; }
-.bill-special { border-left:3px solid #b17c37; padding:14px 18px; background:#f9f2e4; color:#704918; margin:0 0 20px; }
-.bill-special h3 { display:flex; align-items:center; gap:7px; font-weight:700; font-size:16px; }
-.bill-special dl { margin-top:8px; font-size:14px; }
-.bill-special dl div { display:grid; grid-template-columns:minmax(72px,30%) 1fr; align-items:baseline; gap:10px; line-height:1.7; margin-top:4px; }
-.bill-special dt { color:#846136; }
+.samo-page.has-results { padding-block: 14px calc(32px + env(safe-area-inset-bottom, 0px)); }
+.samo-mark { width: 20px; height: 20px; flex: none; }
+.bill-nav, .bill-nav button, .bill-id, .bill-id strong, .bill-lines dt, .bill-special h3, .bill-metrics h3, .samo-results h3, .bill-details summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.bill-nav { justify-content: space-between; margin: 0 3px 9px; color: #29483f; font-size: 14px; }
+.bill-nav strong { font: 700 18px SimSun,serif; letter-spacing: .16em; }
+.bill-nav button { min-height: 42px; cursor: pointer; gap: 3px; font-weight: 600; }
+.bill-nav .samo-mark { width: 16px; }
+.bill {
+  position: relative;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(90deg,#e7d8b725, transparent 5%, transparent 95%, #e7d8b725), #fffdf5;
+  box-shadow: 0 24px 56px -18px #17372f42, 0 2px 5px #35271012;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.bill::after { content:""; position:absolute; inset:100% 0 auto; height:9px; background:conic-gradient(from 315deg at 50% 100%,#fffdf5 90deg,transparent 0) 0 0 / 18px 9px repeat-x; }
+.bill-head {
+  position:relative; isolation:isolate; overflow:hidden; border-radius:inherit;
+  background: radial-gradient(ellipse at 50% 130%,#497664,#18483f 75%,#113d37);
+  color:#fff9e7; text-align:center; padding:16px 8px 24px; border-bottom:2px solid #b89859;
+}
+.bill-head::before { content:""; position:absolute; inset:0; background: url("../../public/samo/tamaris-map.webp") center 52% / cover; mix-blend-mode:luminosity; opacity:.12; z-index:-2; }
+.bill-landscape { position:absolute; z-index:-1; inset:auto 0 0; width:100%; height:100%; }
+.bill-head .samo-compass { color:#efce8a; width:46px; margin:0 auto 3px; filter:drop-shadow(0 2px 3px #12392d); }
+.bill-head h1 { font:700 clamp(24px,5vw,31px)/1.4 "Songti SC",SimSun,serif; letter-spacing:.13em; text-indent:.13em; text-shadow:0 2px 4px #123930; }
+.bill-head p { display:flex; align-items:center; justify-content:center; gap:10px; color:#f8e7bd; letter-spacing:.06em; margin-top:6px; font-size:14px; }
+.bill-head p::before,.bill-head p::after { content:""; width:clamp(16px,7vw,40px); height:1px; background:#e8ca8d9c; }
+.bill-main { padding:0 clamp(18px, 5.5vw, 44px) 12px; }
+.bill-id { justify-content:space-between; flex-wrap:wrap; padding:17px 0; border-bottom:1px dashed #c9c6ad; }
+.bill-id strong { font-size:16px; gap:7px; }
+.bill-id .samo-mark { color:#90743b; width:19px; }
+.bill-id span { font: 13px/1.5 Consolas,monospace; color:#536a60; }
+.bill-total { display:flex; align-items:center; justify-content:center; gap:clamp(6px, 3vw, 24px); text-align:center; padding:26px 0; color:#173f34; }
+.bill-total p { font-size:14px; letter-spacing:.1em; color:#735d35; font-weight:600; }
+.bill-total strong { display:block; margin-top:5px; font:700 clamp(35px,10.6vw,55px)/1.15 Arial,sans-serif; letter-spacing:-.04em; }
+.bill-total strong::first-letter { font-size:.62em; margin-right:4px; }
+.bill-laurel { color:#caa85d; width:clamp(24px,8vw,40px); flex-shrink:1; min-width:0; }
+.bill-laurel:last-child { transform:scaleX(-1); }
+.bill-special { position:relative; border:1px solid #eac89e; border-radius:8px; padding:13px 15px; color:#753913; background:linear-gradient(110deg,#fff2db,#fdf3e5); margin-bottom:20px; }
+.bill-id + .bill-special { margin-top:18px; }
+.bill-special::before { content:""; position:absolute; inset:0 0 auto auto; width:40px; height:40px; background:repeating-linear-gradient(45deg,#bd79331f 0 2px,transparent 2px 5px); clip-path:polygon(0 0,100% 0,100% 100%); }
+.bill-special h3 { font-weight:700; font-size:16px; color:#934716; gap:7px; }
+.bill-special dl { margin-top:9px; font-size:14px; }
+.bill-special dl div { display:grid; grid-template-columns:minmax(90px,30%) 1fr; align-items:baseline; gap:10px; line-height:1.6; margin-top:5px; }
+.bill-special dt { color:#865e34; }
 .bill-special dd { font-weight:600; white-space:pre-wrap; }
-.bill-lines { padding-bottom:16px; }
-.bill-lines div { padding:5px 0; font-size:15px; color:#3d574f; }
-.bill-lines div::before { content:""; order:1; flex:1; border-bottom:1px dotted #cdd0c5; }
-.bill-lines dd { order:2; }
-.bill-lines dd { font-weight:600; }
+.bill-rewards { padding-bottom:17px; }
+.bill-split { display:flex; gap:3px; height:8px; border-radius:6px; overflow:hidden; margin-bottom:13px; }
+.bill-split i { background:var(--accent); }
+.bill-split i:nth-child(2n) { background-image:repeating-linear-gradient(-50deg,#ffffff24 0 2px,transparent 2px 5px); }
+.bill-rewards .video { --accent:#28796c; --wash:#e0efe8; }
+.bill-rewards .live { --accent:#b46527; --wash:#faead0; }
+.bill-rewards .rights { --accent:#705599; --wash:#eee7f7; }
+.bill-lines > div { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; padding:7px 0; font-size:15px; font-weight:600; color:#3a514a; }
+.bill-lines .samo-mark { padding:6px; height:32px; width:32px; border-radius:9px; color:var(--accent); background:var(--wash); }
+.bill-lines > div::before { content:""; order:1; flex:1; border-bottom:1px dotted #c2c6b6; }
+.bill-lines dd { order:2; font:700 19px/1.3 Arial,sans-serif; color:#203e36; }
 .bill-account + .bill-account { border-top:1px dashed #c8cec2; }
-.bill-details { border-block:1px dashed #bfc8bc; font-size:14px; color:#375648; }
-.bill-details summary { list-style:none; display:flex; justify-content:space-between; align-items:center; font-weight:600; padding:17px 0; cursor:pointer; }
+.bill-details { position:relative; border-top:1px dashed #bebfa9; font-size:14px; color:#355247; }
+.bill-details summary { list-style:none; font-weight:600; font-size:15px; padding:18px 0 13px; cursor:pointer; }
 .bill-details summary::-webkit-details-marker { display:none; }
-.bill-details summary svg { transition:transform .2s; }
-.bill-details[open] summary svg { transform:rotate(180deg); }
-.bill-details > p,.bill-details > button { margin-bottom:18px; }
+.bill-details summary svg:last-child { margin-left:auto; transition:transform .2s; }
+.bill-details[open] summary svg:last-child { transform:rotate(180deg); }
+.bill-details > p,.bill-details > button { margin:5px 0 16px; }
 .bill-details > button { text-decoration:underline; cursor:pointer; }
-.bill-metrics { margin:4px 0 18px; }
+.bill-metrics { margin:7px 0 19px; }
 .bill-metrics h3 { margin-bottom:10px; font-weight:700; }
-.bill-metrics dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(108px,1fr)); gap:10px; }
-.bill-metrics dt { color:#68736d; font-size:13px; }
-.bill-metrics dd { font-size:18px; font-weight:600; }
-.bill-details .samo-results { margin:12px 0 20px; padding:16px; background:#f3f6f0; border:none; }
-.bill-details .samo-results h2 { font-size:17px; }
-.bill-details .samo-results dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.bill .samo-confirm { margin-top:20px; padding:0; background:none; justify-content:center; }
-.bill .samo-confirm > button { width:100%; min-height:48px; }
-.bill .samo-confirm > div { display:flex; align-items:center; gap:14px; }
-.bill .samo-confirm > div button { background:none; color:#254a3d; text-decoration:underline; padding:4px; }
-.bill .samo-confirm > strong { line-height:48px; letter-spacing:.1em; }
-.bill .samo-confirm button:hover { filter:brightness(1.16); }
+.bill-metrics dl, .samo-results dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:#dfe4d8; border:1px solid #dfe4d8; border-radius:8px; overflow:hidden; }
+.bill-metrics dl > div, .samo-results dl > div { background:#f5f7ef; padding:12px; }
+.bill-metrics dl > div:last-child:nth-child(odd), .samo-results dl > div:last-child:nth-child(odd) { grid-column:1/-1; }
+.bill-metrics dt,.samo-results dt { color:#576a5f; font-size:13px; }
+.bill-metrics dd,.samo-results dd { font:700 clamp(17px,4.9vw,22px)/1.3 Arial,sans-serif; margin-top:5px; color:#1c4035; }
+.bill-details .samo-results { margin:12px 0 10px; padding:0; background:transparent; border:none; }
+.bill-details .samo-results > section { margin-top:12px; padding-top:12px; }
+.samo-results h3 .samo-mark, .bill-metrics h3 .samo-mark { color:#947036; }
+.samo-results .pending-details { padding:0; }
+
+/* Keep the action visible until its natural position at the end of the result. */
+.samo-confirm {
+  position: sticky;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+  margin: 18px auto 0;
+}
+.bill .samo-confirm { margin: 8px 0 10px; }
+.samo-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #f1f6ee;
+  color: #204b3f;
+  border-radius: 10px;
+  box-shadow: 0 5px 16px #123f3226, 0 1px 3px #173c3021;
+  min-height: 50px;
+}
+.samo-action > button, .samo-action > strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+.samo-action > button { color: #fffdf5; background: #1d5144; border-radius: inherit; transition: transform .15s, background .15s; }
+.samo-action > button:active { transform: scale(.985); background: #123f35; }
+.samo-action > span, .samo-sync p { margin: 0; font-size: 14px; }
+.samo-sync { display:flex; justify-content:center; align-items:center; gap:0 10px; flex-wrap:wrap; padding:4px 12px; }
+.samo-sync button { background:none; color:#20473b; text-decoration:underline; padding:4px; }
+.samo-confirm dialog h2 { font-size:20px; font-weight:700; }
+.samo-confirm dialog button { flex:1; padding-inline:6px; }
 @media (max-width:480px) {
   .samo-hero { padding:18px; }
   html[data-project="samo"] { background-attachment:scroll; }
   .samo-query input,.samo-query select { font-size:16px; }
-  .bill .samo-confirm > div { flex-wrap:wrap; justify-content:center; gap:0 12px; }
-  .bill .samo-confirm dialog { padding:20px; }
-  .bill .samo-confirm dialog div { display:grid; grid-template-columns:1fr 1fr; }
-  .bill .samo-confirm dialog button { padding-inline:6px; }
-  .bill-nav { padding-bottom:6px; }
-  .bill-total { padding:20px 0; }
-  .bill-id { padding-block:14px; }
-  .bill-special dl div { grid-template-columns: 90px 1fr; }
-  .samo-hero .samo-compass { width:clamp(48px, 16vw, 78px); }
+  .samo-hero .samo-compass { width:clamp(48px,16vw,78px); }
   .samo-hero-title h1 { font-size:25px; }
-  .bill-main { padding-inline:20px; }
-  .bill-head { padding-block:16px; }
-  .bill-special { padding:13px; }
-  .bill-details .samo-results { padding:12px; }
+  .samo-confirm dialog { padding:20px; }
+  .samo-results dl > div,.bill-metrics dl > div { padding:11px 9px; }
+  .samo-results dt { font-size:12px; }
+}
+@media (max-width:355px) {
+  .bill-main { padding-inline:15px; }
+  .bill-lines > div { gap:6px 8px; }
+  .bill-lines dd { font-size:17px; }
+  .bill-special { padding:12px; }
+  .bill-total { gap:5px; }
+  .samo-results { padding:14px; }
+  .samo-results dt { font-size:11px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bill { animation: bill-in .32s ease-out both; }
-  @keyframes bill-in { from { opacity:0; transform:translateY(-9px); } to { opacity:1; transform:none; } }
+  .bill, .samo-page > .samo-results { animation:rise-fade .32s ease-out both; }
+  .bill-split { transform-origin:left; animation: reward-grow .52s ease-out both; }
+  .bill-details[open] > :not(summary),.samo-action strong { animation:rise-fade .24s ease-out both; }
+  @keyframes reward-grow { from { transform:scaleX(0); } to { transform:scaleX(1); } }
 }

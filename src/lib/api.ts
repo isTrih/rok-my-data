@@ -58,7 +58,7 @@ export async function searchByKey(activityPeriodId: number, key: string, project
     first ??= page;
     videos.push(...(page.videos?.data ?? []));
     lives.push(...(page.live_sessions?.data ?? []));
-    const total = Math.max(page.videos?.meta.total ?? 0, page.live_sessions?.meta.total ?? 0);
+    const total = Math.max(page.videos?.meta?.total ?? 0, page.live_sessions?.meta?.total ?? 0);
     if (offset + 500 >= total) break;
     if (!(page.videos?.data.length || page.live_sessions?.data.length)) throw new Error("数据分页不完整，请重试");
   }
@@ -68,11 +68,30 @@ export async function searchByKey(activityPeriodId: number, key: string, project
 export async function searchSettlement(act: number, key: string): Promise<KocResponse> {
   const data = await request<KocResponse>(queries + "/v2/koc/search", {
     project_id: 2, activity_period_id: act, conditions: { key }, limit: 500, offset: 0,
-  });
+  }, { activity_period_id: act, settlements: [], special_handlings: [] });
   if (data.activity_period_id !== act || !Array.isArray(data.settlements) || !Array.isArray(data.special_handlings)) {
     throw new Error("结算数据格式异常");
   }
-  return data;
+  // A synced placeholder row can contain just the creator name or blank columns.
+  // A zero settlement is still a valid result.
+  const meaningful = (content: Record<string, unknown>, special: boolean) =>
+    Object.entries(content).some(([name, value]) =>
+      name !== "作者名称" && value != null && String(value).trim() !== "" &&
+      (!special || name === "折算pv" || Number(value) !== 0));
+  return {
+    ...data,
+    settlements: data.settlements.filter(row => meaningful(row.content, false)),
+    special_handlings: data.special_handlings.filter(row => meaningful(row.content, true)),
+  };
+}
+
+export async function searchSamo(act: number, key: string) {
+  const bill = await searchSettlement(act, key).catch(() => null);
+  if (bill && (bill.settlements.length || bill.special_handlings.length)) {
+    return { kind: "bill", bill } as const;
+  }
+  const audit = await searchByKey(act, key, 2);
+  return { kind: "audit", audit, settlementFailed: bill === null } as const;
 }
 
 interface RokSummary {

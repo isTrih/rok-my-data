@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { confirmationUrl } from "../lib/bitable";
 import { request } from "../lib/api";
+import { Mark } from "./SamoArt";
 
 type Action = "query" | "status" | "confirm";
 
-export function SamoConfirmation({ snapshot }: { snapshot: { key: string; activityPeriodId: number; period: string } }) {
+export function SamoConfirmation({ snapshot, subject }: { snapshot: { key: string; activityPeriodId: number; period: string }; subject: string }) {
   const [confirmed, setConfirmed] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -55,18 +56,20 @@ export function SamoConfirmation({ snapshot }: { snapshot: { key: string; activi
   }, [sync]);
 
   return (
-    <footer className="samo-confirm" aria-live="polite">
-      {error ? <div><p role="alert">{error}</p><button onClick={() => void sync("query")}>重新同步</button></div>
-        : confirmed === null ? <span>正在同步确认状态…</span>
-        : confirmed ? <strong>✓ 已确认</strong>
-        : <button disabled={saving} onClick={() => {
-          if (dialog.current?.showModal) dialog.current.showModal();
-          else if (window.confirm(`确认 ${snapshot.period} 的奖金和数据？\n创作者UID ${snapshot.key}\n提交后无法在此页面撤销。`)) void sync("confirm");
-        }}>{saving ? "提交中…" : "确认数据"}</button>}
+    <footer className="samo-confirm">
+      <div className="samo-action" aria-live="polite">
+        {error ? <div className="samo-sync"><p role="alert">{error}</p><button onClick={() => void sync("query")}>重新同步</button></div>
+          : confirmed === null ? <span>正在同步确认状态…</span>
+          : confirmed ? <strong><Mark name="check"/>已确认</strong>
+          : <button disabled={saving} onClick={() => {
+            if (dialog.current?.showModal) dialog.current.showModal();
+            else if (window.confirm(`确认 ${snapshot.period} 的${subject}？\n创作者UID ${snapshot.key}\n提交后无法在此页面撤销。`)) void sync("confirm");
+          }}><Mark name="check"/>{saving ? "提交中…" : "确认数据"}</button>}
+      </div>
       <dialog ref={dialog} aria-labelledby="samo-title">
         <h2 id="samo-title">确认本期数据？</h2>
         <p>{snapshot.period} · 创作者UID {snapshot.key}</p>
-        <p>请核对本期奖金和数据。提交后无法在此页面撤销。</p>
+        <p>请核对本期{subject}。提交后无法在此页面撤销。</p>
         <div>
           <button disabled={saving} onClick={() => dialog.current?.close()}>返回核对</button>
           <button disabled={saving} onClick={() => void sync("confirm")}>{saving ? "提交中…" : "确认提交"}</button>

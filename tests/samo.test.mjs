@@ -20,6 +20,49 @@ test("browser searches go directly to the public API with no token and retain le
   assert.deepEqual(calls,["koc","audit-extra"].map(p => "https://autoxingtu.api.ali.trih.top/api/v1/queries/v2/"+p+"/search"));
 });
 
+test("SAMO uses only anonymous v2 queries, distinguishes empty bills from outages and preserves audit-only creators", async t => {
+  const base = "https://autoxingtu.api.ali.trih.top/api/v1/queries/v2/";
+  const empty = {activity_period_id:67, settlements:[], special_handlings:[]};
+  const scenarios = [
+    [empty, false],
+    [{...empty, settlements:[{content:{作者名称:"测试", 合计:" "}}], special_handlings:[{content:{视频低关联:0}}]}, false],
+    [new Response('{"code":"not_found"}',{status:404}), false],
+    [new Response("offline",{status:503}), true],
+    [{...empty, activity_period_id:68}, true],
+    [new TypeError("network error"), true],
+  ];
+  const calls = [];
+  let reply;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push({url,init});
+    if (url === base + "koc/search") {
+      if (reply instanceof Error) throw reply;
+      return reply instanceof Response ? reply : Response.json(reply);
+    }
+    return Response.json({live_sessions:{data:[{live_room_id:"42"}]}});
+  });
+  for (const [payload, failed] of scenarios) {
+    reply = payload;
+    calls.length = 0;
+    const result = await api.searchSamo(67,"00123");
+    assert.equal(result.kind,"audit");
+    assert.equal(result.settlementFailed,failed);
+    assert.equal(result.audit.live_sessions.data[0].live_room_id,"42");
+    assert.deepEqual(calls.map(c => c.url), [base+"koc/search",base+"audit-extra/search"]);
+    for (const {init} of calls) {
+      assert.deepEqual(JSON.parse(init.body),{project_id:2,activity_period_id:67,conditions:{key:"00123"},limit:500,offset:0});
+      assert.deepEqual(init.headers,{"content-type":"application/json"});
+      assert.equal(init.credentials,"omit");
+    }
+  }
+  for (const fields of [{settlements:[{content:{合计:0}}]}, {special_handlings:[{content:{折算pv:0}}]}]) {
+    calls.length = 0;
+    reply = {...empty,...fields};
+    assert.equal((await api.searchSamo(67,"00123")).kind,"bill");
+    assert.equal(calls.length,1);
+  }
+});
+
 test("use author amounts, preserve the given total and omit all fee-inclusive variants", async () => {
   const { authorAmounts, money } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(await readFile(new URL("../src/lib/settlement.ts", import.meta.url), "utf8"))).toString("base64"));
   const fields = { 合计:"8500.00 ", 直播激励:0,视频激励:0,权益奖金:0 };

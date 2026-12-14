@@ -22,7 +22,7 @@ try {
       if (new URL(url).pathname.endsWith("/query-log")) {
         const log = req.postDataJSON();
         assert.equal(log.项目, "SAMO");
-        assert.ok(/^0000[1-4]$/.test(log.查询KEY));
+        assert.ok(/^0000[1-9]$/.test(log.查询KEY));
         const destination = new URL(url);
         assert.equal(destination.origin, "https://h3reader.ali.trih.top");
         assert.equal(destination.searchParams.get("table"), local.logTable ?? config.logTable);
@@ -33,19 +33,25 @@ try {
       }
       if (url.endsWith("/search")) {
         const {project_id,activity_period_id,conditions}=req.postDataJSON();
+        assert.ok(["https://autoxingtu.api.ali.trih.top/api/v1/queries/v2/koc/search","https://autoxingtu.api.ali.trih.top/api/v1/queries/v2/audit-extra/search"].includes(url));
+        assert.deepEqual(req.postDataJSON(),{project_id:2,activity_period_id:67,conditions:{key:conditions.key},limit:500,offset:0});
         assert.equal(project_id,2);assert.equal(activity_period_id,67);assert.ok(!req.headers().authorization);
         const live = conditions.key === "00001";
         const mixed = conditions.key === "00003";
         const adjusted = conditions.key === "00004";
         if (url.endsWith("/koc/search")) {
+          if (conditions.key === "00005") return route.fulfill({status:404,json:{code:"not_found"}});
+          if (["00006","00007"].includes(conditions.key)) return route.fulfill({status:503,json:{message:"unavailable"}});
+          if (conditions.key === "00008") return route.fulfill({json:{activity_period_id:67,settlements:[],special_handlings:[{koc_uid:"1",content:{视频备注:"两条投稿不计入激励",视频低关联:2}}]}});
           const content = live ? { 作者名称:"测试创作者", 合计:"0.00 ", pv:22143, 直播场次:40,直播天数:26,平均ACU:17.96555886, "直播时长(h)":56.15861111 } : {作者名称:"万龙测试创作者", 合计:"8500.00 ", 投稿量:44, 播放量:345069, 条均:7842.477273};
           Object.assign(content,{直播激励:0,视频激励:0,权益奖金:0,"合计（含手续费）":9999});
+          if (conditions.key === "00009") Object.assign(content,{合计:8500,视频激励:2500,直播激励:5000,权益奖金:1000});
           if (mixed) Object.assign(content,{合计:"11100.00 ",视频激励:4100,直播激励:7000,pv:213107,平均ACU:33.14591341,pv排名:"2",acu排名:"29"});
           if (adjusted) Object.assign(content,{合计:"721.07 ",视频激励:0,直播激励:721.07,pv:39743,平均ACU:24.28085157,投稿量:0,播放量:0,条均:0});
           return route.fulfill({json:{activity_period_id:67,settlements:[{koc_uid:"1", content}],special_handlings:(live || adjusted)?[{koc_uid:"1",content:{折算pv:0.4,直播备注:adjusted?"千川刷量":"低质量直播主要靠流量工具PV进行折算"}}]:[]}});
         }
         detailCalls++;
-        return live ? route.fulfill({status:404,json:{code:"not_found"}}) : route.fulfill({json:{ok:true,videos:{data:[{author_name:"万龙测试创作者",audit_result:"审核通过",latest_metric:{play_count:123}}],meta:{total:1}}}});
+        return live || conditions.key === "00007" ? route.fulfill({status:404,json:{code:"not_found"}}) : route.fulfill({json:{ok:true,videos:{data:[{author_name:"万龙测试创作者",audit_result:"审核通过",latest_metric:{play_count:123}}],meta:{total:1}}}});
       }
       if(!url.includes("/status?table=")) return route.continue();
       const destination = new URL(url);
@@ -80,8 +86,8 @@ try {
     await page.locator("summary").click();
     await click("确认数据");await page.screenshot({path:"artifacts/confirm-"+width+".png"});await click("返回核对");assert.deepEqual(actions,["query"]);
     await click("确认数据");await click("确认提交");await click("重新同步");
-    await click("确认数据");await click("确认提交");await page.getByText("✓ 已确认").waitFor();
-    await page.reload();await start("00001");await page.getByText("✓ 已确认").waitFor();
+    await click("确认数据");await click("确认提交");await page.getByText("已确认").waitFor();
+    await page.reload();await start("00001");await page.getByText("已确认").waitFor();
     confirmed=false;
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
     await page.getByRole("button",{name:"确认数据"}).waitFor();
@@ -97,17 +103,61 @@ try {
     await page.getByText("¥11,100.00").waitFor();
     await page.getByRole("button",{name:"确认数据"}).waitFor();
     assert.deepEqual(await page.locator(".bill-lines dd").allTextContents(),["¥4,100.00","¥7,000.00"]);
+    const shortGap = await page.evaluate(() => document.querySelector(".samo-action").getBoundingClientRect().top - document.querySelector(".bill-details").getBoundingClientRect().bottom);
+    assert.ok(shortGap >= 0 && shortGap <= 18, "Short receipts should have an inline action");
     await page.screenshot({path:"artifacts/bill-mixed-"+width+".png",fullPage:true});
     await page.locator("summary").click();
     await page.getByText("直播 ACU 排名").waitFor();
     await page.getByText("视频数据",{exact:true}).waitFor();
     await page.screenshot({path:"artifacts/bill-details-"+width+".png",fullPage:true});
+    const confirmButton = page.getByRole("button", { name:"确认数据" });
+    const position = await confirmButton.boundingBox();
+    assert.ok(Math.abs(position.y + position.height - (850 - 14)) < 1);
+    await page.evaluate(() => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
+    assert.equal((await confirmButton.boundingBox()).y, position.y);
+    await page.screenshot({path:"artifacts/samo-floating-"+width+".png"});
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const docked = await confirmButton.boundingBox();
+    assert.ok(docked.y < position.y);
+    const endGap = await page.evaluate(() => document.querySelector(".samo-action").getBoundingClientRect().top - document.querySelector(".bill-details").getBoundingClientRect().bottom);
+    assert.ok(endGap >= 0 && endGap <= 18, "Button should dock below the last row");
+    await page.screenshot({path:"artifacts/samo-docked-"+width+".png"});
+    await click("确认数据"); await click("返回核对");
+    await page.evaluate(() => window.scrollTo(0,0));
     await page.locator(".bill-nav button").click();await start("00004");
     await page.getByText("千川刷量").waitFor();
     await page.getByRole("button",{name:"确认数据"}).waitFor();
     assert.deepEqual(await page.locator(".bill-lines dd").allTextContents(),["¥721.07"]);
     await page.screenshot({path:"artifacts/bill-adjusted-"+width+".png",fullPage:true});
     assert.equal(logs,5);assert.equal(detailCalls,3);
+    const back = () => page.locator(".bill-nav button").click();
+    const submit = async key => { await page.getByRole("textbox").fill(key); await click("立即查询"); };
+    await back();
+    await submit("00005");
+    await page.getByRole("heading",{name:"视频数据"}).waitFor();
+    await click("确认数据");
+    await page.getByText("请核对本期作品审核数据。", {exact:false}).waitFor();
+    await click("返回核对");
+    assert.equal(await page.locator(".bill, .bill-details").count(),0);
+    await submit("00006");
+    await page.getByText("结算信息暂时无法读取，以下为作品审核数据。").waitFor();
+    await page.getByRole("heading",{name:"视频数据"}).waitFor();
+    assert.equal(await page.locator(".samo-empty").count(),0);
+    await submit("00007");
+    await page.getByText("结算信息暂时无法读取，请稍后重试。").waitFor();
+    assert.equal(await page.locator(".samo-empty").count(),0);
+    await submit("00008");
+    await page.getByText("两条投稿不计入激励").waitFor();
+    assert.equal(await page.locator(".bill-total").count(),0);
+    assert.equal(detailCalls,6);
+    await click("确认数据");
+    await page.getByText("请核对本期特殊处理记录。",{exact:false}).waitFor();
+    await click("返回核对");
+    await back();
+    await start("00009");
+    await page.getByRole("button",{name:"确认数据"}).waitFor();
+    assert.equal(await page.locator(".bill-split > i").count(),3);
+    await page.screenshot({path:"artifacts/bill-rewards-"+width+".png"});
     await page.close();console.log("Receipt, details, confirmation passed at",width);
   }
 } finally { await browser?.close(); await server.close(); }

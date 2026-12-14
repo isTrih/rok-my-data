@@ -6,7 +6,7 @@ import { activityFromSearch } from "./lib/projects";
 import type { TataPools } from "./lib/tata";
 import { TataEmpty, TataResultView } from "./components/TataResultView";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ACU_THRESHOLD, PLAY_THRESHOLD, fetchPeriods, fetchRokSummary, fetchTataPools, searchByKey, searchSettlement } from "./lib/api";
+import { ACU_THRESHOLD, PLAY_THRESHOLD, fetchPeriods, fetchRokSummary, fetchTataPools, searchByKey, searchSamo } from "./lib/api";
 import { buildResult, type QueryResult, type QuerySnapshot } from "./lib/metrics";
 import { celebrate, diffSnapshot, type TrackedMetric } from "./lib/celebrate";
 import { loadCreators, loadForm, loadSnapshot, saveCreator, saveForm, saveSnapshot, type SavedCreator } from "./lib/storage";
@@ -104,13 +104,23 @@ export function QueryPage({ project }: { project: Project }) {
       const period = periods.find(item => item.activity_period_id === activityPeriodId)?.period ?? "";
       if (isSamo) {
         const context = { key, activityPeriodId, period };
-        const data = await searchSettlement(activityPeriodId, key);
-        const details = data.settlements.length || data.special_handlings.length
-          ? null : buildResult(await searchByKey(activityPeriodId, key, 2), context);
-        if (details?.empty) { setPhase("empty"); return; }
-        const name = data.settlements[0]?.content["作者名称"] ?? details?.videos[0]?.author_name ?? details?.lives[0]?.anchor_name;
+        const match = await searchSamo(activityPeriodId, key);
+        let name: unknown;
+        if (match.kind === "bill") {
+          setBill({ ...context, data: match.bill });
+          name = match.bill.settlements[0]?.content["作者名称"] ?? match.bill.special_handlings[0]?.content["作者名称"];
+        } else {
+          const audit = buildResult(match.audit, context);
+          if (audit.empty) {
+            if (match.settlementFailed) throw new Error("结算信息暂时无法读取，请稍后重试。");
+            setPhase("empty");
+            return;
+          }
+          if (match.settlementFailed) setError("结算信息暂时无法读取，以下为作品审核数据。");
+          setResult(audit);
+          name = audit.videos.find(v => v.author_name)?.author_name ?? audit.lives.find(l => l.anchor_name)?.anchor_name;
+        }
         if (typeof name === "string" && name.trim()) setSavedCreators(saveCreator({ name, key }, 2));
-        setBill({ ...context, data, details });
         setPhase("result");
         return;
       }
@@ -180,7 +190,10 @@ export function QueryPage({ project }: { project: Project }) {
       showFieldLabels={isSamo}
       activityPeriodId={activityPeriodId}
       loading={loading}
-      onValueChange={setKeyword}
+      onValueChange={value => {
+        if (isSamo) { setResult(null); setError(null); setPhase("idle"); }
+        setKeyword(value);
+      }}
       onPeriodChange={id => {
         setActivityPeriodId(id); setResult(null); setBill(null); setPhase("idle"); setTataPools(null); setError(null);
         const url = new URL(window.location.href);
@@ -190,7 +203,7 @@ export function QueryPage({ project }: { project: Project }) {
       onSubmit={runQuery}
     />
   );
-  if (isSamo) return <SamoView form={form} error={error} bill={bill} onBack={() => { setBill(null); setPhase("idle"); }} empty={phase === "empty" && !loading && !error} />;
+  if (isSamo) return <SamoView form={form} error={error} bill={bill} result={result} onBack={() => { setBill(null); setPhase("idle"); }} empty={phase === "empty" && !loading && !error} />;
 
   return (
     <main className={`mx-auto w-full max-w-3xl px-3 py-5 sm:px-5 sm:py-8 ${isTata ? "tata-page" : ""}`}>

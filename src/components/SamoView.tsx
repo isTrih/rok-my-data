@@ -7,6 +7,7 @@ import { searchByKey } from "../lib/api";
 import type { KocResponse, KocRow } from "../lib/types";
 import { PendingTabs } from "./PendingTabs";
 import { SamoConfirmation } from "./SamoConfirmation";
+import { Landscape, Laurel, Mark } from "./SamoArt";
 import "./samo.css";
 
 export interface SamoBill {
@@ -14,12 +15,12 @@ export interface SamoBill {
   activityPeriodId: number;
   period: string;
   data: KocResponse;
-  details: QueryResult | null;
 }
 interface Props {
   form: ReactNode;
   error: string | null;
   bill: SamoBill | null;
+  result: QueryResult | null;
   empty: boolean;
   onBack: () => void;
 }
@@ -35,8 +36,8 @@ function Compass() {
   </svg>;
 }
 
-export function SamoView({ form, error, bill, empty, onBack }: Props) {
-  return <main className="samo-page">
+export function SamoView({ form, error, bill, result, empty, onBack }: Props) {
+  return <main className={bill || result ? "samo-page has-results" : "samo-page"}>
     {bill ? <Receipt bill={bill} onBack={onBack}/> : <>
       <header className="samo-hero">
         <img src={mapUrl} alt="" />
@@ -45,9 +46,11 @@ export function SamoView({ form, error, bill, empty, onBack }: Props) {
       </header>
       <section className="samo-query" aria-label="活动查询">
         {form}
-        {error && <p className="samo-error" role="alert">{error === "Failed to fetch" ? "结算服务连接失败，请稍后重试。" : error}</p>}
+        {error && <p className="samo-error" role="alert">{error === "Failed to fetch" ? "查询服务连接失败，请稍后重试。" : error}</p>}
         {empty && <p className="samo-empty" role="status">该期未查到记录，请核对创作者UID和活动期次。</p>}
       </section>
+      {result && <SamoResults result={result}/>}
+      {result && !error && <SamoConfirmation snapshot={result.snapshot} subject="作品审核数据" />}
     </>}
   </main>;
 }
@@ -60,11 +63,11 @@ function text(value: unknown): string {
 }
 function Special({ rows }: { rows: KocRow[] }) {
   const entries = rows.flatMap(row => Object.entries(row.content).filter(([label,v]) =>
-    text(v) && !/手续费|服务费|<x>/i.test(label) && (numeric(v) !== 0 || label === "折算pv")
+    text(v) && !/手续费|服务费|<x>|^作者名称$/i.test(label) && (numeric(v) !== 0 || label === "折算pv")
   ));
   if (!entries.length) return null;
   return <aside className="bill-special">
-    <h3><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v7m0 2v2"/></svg>特殊处理</h3>
+    <h3><Mark name="alert"/>特殊处理</h3>
     <dl>{entries.map(([label,value],i) => <div key={i}><dt>{fieldNames[label] ?? label}</dt><dd>{text(value)}</dd></div>)}</dl>
   </aside>;
 }
@@ -81,15 +84,37 @@ function Metrics({ row }: { row: KocRow }) {
   return <>{groups.map(([title, labels]) => {
     const fields = labels.filter(label => numeric(row.content[label]) != null);
     if (!fields.some(label => numeric(row.content[label]))) return null;
-    return <section className="bill-metrics" key={title}><h3>{title}结算数据</h3><dl>
+    return <section className="bill-metrics" key={title}><h3><Mark name={title === "直播" ? "live" : "video"}/>{title}结算数据</h3><dl>
       {fields.map(label => <div key={label}><dt>{fieldNames[label] ?? label}</dt>
         <dd>{numeric(row.content[label])!.toLocaleString("zh-CN",{maximumFractionDigits:2})}</dd></div>)}
     </dl></section>;
   })}</>;
 }
+
+function rewardType(name: string) {
+  return name.startsWith("直播") ? "live" : name.startsWith("视频") ? "video" : "rights";
+}
+
+function Rewards({ total, items }: ReturnType<typeof authorAmounts>) {
+  if (!items.length) return null;
+  const sum = items.reduce((s, item) => s + (item.value ?? 0), 0);
+  const showRatio = items.length > 1 && total !== null && Math.abs(sum - total) < .005
+    && items.every(item => (item.value ?? 0) > 0);
+  return <div className="bill-rewards">
+    {showRatio && <div className="bill-split" aria-hidden="true">
+      {items.map(item => <i key={item.name} className={rewardType(item.name)} style={{ flexGrow: item.value! }}/>)}
+    </div>}
+    <dl className="bill-lines">
+      {items.map(item => <div key={item.name} className={rewardType(item.name)}>
+        <dt><Mark name={rewardType(item.name)}/>{item.name}</dt><dd>{money(item.value)}</dd>
+      </div>)}
+    </dl>
+  </div>;
+}
+
 function Receipt({ bill, onBack }: { bill: SamoBill; onBack: () => void }) {
   const { settlements, special_handlings } = bill.data;
-  const [details,setDetails] = useState(bill.details);
+  const [details,setDetails] = useState<QueryResult | null>(null);
   const [loading,setLoading] = useState(false);
   const [failed,setFailed] = useState(false);
   async function load() {
@@ -102,61 +127,59 @@ function Receipt({ bill, onBack }: { bill: SamoBill; onBack: () => void }) {
   }
   const extras = special_handlings.filter(row => !settlements.some(item => item.koc_uid === row.koc_uid));
   return <>
-    <div className="bill-nav"><button onClick={onBack}>‹　重新查询</button><strong>万龙觉醒</strong></div>
+    <div className="bill-nav"><button onClick={onBack}><Mark name="arrow"/>重新查询</button><strong>万龙觉醒</strong></div>
     <article className="bill">
       <header className="bill-head">
-        <Compass/><h1>创作者结算单</h1><p>{bill.period}</p>
+        <Landscape/><Compass/><h1>{settlements.length ? "创作者结算单" : "创作者数据单"}</h1><p>{bill.period}</p>
       </header>
       <div className="bill-main">
         {settlements.map((row, i) => {
           const info = row.content;
-          const { total, items } = authorAmounts(info);
+          const rewards = authorAmounts(info);
           return <section className="bill-account" key={i}>
-            <div className="bill-id"><strong>{text(info["作者名称"]) || "创作者"}</strong><span>UID　{bill.key}</span></div>
-            <div className="bill-total"><p>本期奖金合计</p><strong>{money(total)}</strong></div>
+            <div className="bill-id"><strong><Mark name="user"/>{text(info["作者名称"]) || "创作者"}</strong><span>UID　{bill.key}</span></div>
+            <div className="bill-total"><Laurel/><div><p>本期奖金合计</p><strong>{money(rewards.total)}</strong></div><Laurel/></div>
             <Special rows={special_handlings.filter(s => s.koc_uid === row.koc_uid)} />
-            {items.length > 0 && <dl className="bill-lines">
-              {items.map(item => <div key={item.name}><dt>{item.name}</dt><dd>{money(item.value)}</dd></div>)}
-            </dl>}
+            <Rewards {...rewards}/>
           </section>;
         })}
-        {!settlements.length && <div className="bill-total"><p>UID　{bill.key}</p><h2>暂无结算数据</h2></div>}
+        {!settlements.length && <div className="bill-id"><strong><Mark name="user"/>{text(extras[0]?.content["作者名称"]) || "创作者"}</strong><span>UID　{bill.key}</span></div>}
         <Special rows={extras}/>
         <details className="bill-details" onToggle={e => { if (e.currentTarget.open) void load(); }}>
-          <summary>视频与直播详情<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg></summary>
+          <summary><Mark name="scroll"/>视频与直播详情<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg></summary>
           {settlements.map((row,i) => <div key={i}>
             {settlements.length > 1 && <strong>{text(row.content["作者名称"])}</strong>}
             <Metrics row={row}/>
           </div>)}
           {loading && <p role="status">正在读取审核明细…</p>}
           {failed && <button onClick={() => void load()}>明细暂不可用，点击重试</button>}
-          {details && (details.empty ? <p>本期暂无作品审核明细</p> : <SamoResults result={details}/>)}
+          {details && (details.empty ? <p>本期暂无作品审核明细</p> : <SamoResults result={details} embedded/>)}
         </details>
-        <SamoConfirmation snapshot={bill} />
+        <SamoConfirmation snapshot={bill} subject={settlements.length ? "奖金和数据" : "特殊处理记录"}/>
       </div>
     </article>
   </>;
 }
 
-function SamoResults({ result }: { result: QueryResult }) {
+function SamoResults({ result, embedded = false }: { result: QueryResult; embedded?: boolean }) {
   const { snapshot, pendingVideos, pendingLives } = result;
   const name = result.videos.find(video => video.author_name)?.author_name
     ?? result.lives.find(live => live.anchor_name)?.anchor_name;
   return (
     <section className="samo-results" aria-label="查询结果">
-      <header>
+      {!embedded && <header>
         <h2>{name || "查询结果"}</h2>
         <p>{snapshot.period}</p>
-      </header>
+      </header>}
       {snapshot.hasVideo && <section>
-        <h3>视频数据</h3>
+        <h3><Mark name="video"/>视频数据</h3>
         <dl>
           <div><dt>过审视频 / 投稿总数</dt><dd>{snapshot.passedVideoCount} / {result.videos.length}</dd></div>
           <div><dt>过审视频播放量</dt><dd>{formatInt(snapshot.playCount)}</dd></div>
         </dl>
       </section>}
       {snapshot.hasLive && <section>
-        <h3>直播数据</h3>
+        <h3><Mark name="live"/>直播数据</h3>
         <dl>
           <div><dt>过审直播 / 总场次</dt><dd>{snapshot.passedLiveCount} / {result.lives.length}</dd></div>
           <div><dt>过审直播场观</dt><dd>{formatInt(snapshot.livePv)}</dd></div>

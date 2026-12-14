@@ -234,7 +234,8 @@ try {
     page.on("request", req => { if (req.url().endsWith("/audit-extra/search")) samoRequests.push(req); });
     await uidField.fill("samo-test");
     await page.getByRole("button", { name: "立即查询" }).click();
-    await page.getByText("视频与直播详情").click();
+    await page.getByRole("region", {name:"查询结果"}).waitFor();
+    assert.equal(await page.locator(".bill, .bill-details").count(),0);
     await page.getByRole("heading", { name: "视频数据" }).waitFor();
     await page.getByRole("heading", { name: "直播数据" }).waitFor();
     assert.deepEqual(samoRequests.map(req => new URL(req.url()).pathname), ["/api/v1/queries/v2/audit-extra/search"]);
@@ -247,7 +248,8 @@ try {
     assert.equal(await page.getByText("2 / 3", { exact: true }).count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: "artifacts/samo-results-" + width + ".png", fullPage: true });
-    await page.getByText("重新查询", {exact:false}).click();
+    await uidField.fill("other");
+    assert.equal(await page.locator(".samo-confirm").count(),0);
     mode = "empty";
     await page.getByRole("button", { name: "立即查询" }).click();
     await page.getByText("该期未查到记录，请核对创作者UID和活动期次。").waitFor();
