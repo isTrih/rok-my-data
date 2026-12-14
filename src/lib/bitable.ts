@@ -22,14 +22,15 @@ export function confirmationUrl() {
 
 const logProjects = new Map([[1, "ROK"], [2, "SAMO"], [3, "Pgame"]]);
 
-export function logSearch(projectId: number, key: string) {
+export function logSearch(projectId: number, activityPeriodId: number, key: string) {
   const project = logProjects.get(projectId);
+  if (!Number.isSafeInteger(activityPeriodId) || activityPeriodId < 1) return;
   if (!project || !key.trim() || !appToken || !logTable || logTable === confirmationTable) return;
   // Only the receiving service can observe the connection's source address.
   void fetch(tableUrl(logTable, "query-log"), {
     method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
     credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
-    body: JSON.stringify({ 项目: project, 查询KEY: key.trim() }),
+    body: JSON.stringify({ 期次: String(activityPeriodId), 项目: project, 查询KEY: key.trim() }),
   }).then(response => {
     if (!response.ok) console.warn("查询日志未写入", response.status);
   }).catch(() => console.warn("查询日志上报失败"));

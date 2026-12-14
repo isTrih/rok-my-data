@@ -32,7 +32,7 @@ npm run dev -- --host 127.0.0.1
 | POST | /v2/audit-extra/search | 个人审核明细。conditions 仅含字符串 key，按 500 条分页，不附带审核筛选 |
 | POST | /v2/koc/search | 万龙结算与特殊处理，保留原始字符串 key |
 
-日志和确认接口统一使用 `https://h3reader.ali.trih.top`。三个项目每次主动查询时另行直连 3h-reader 的 POST /public/bitable/{app_token}/query-log?table={logTable}，请求体仅含“项目”和“查询KEY”。项目映射为 1 → ROK、2 → SAMO、3 → Pgame。恢复缓存、分页、展开详情和确认轮询不重复上报。日志失败不阻塞查询，浏览器上报可能因断网、关闭页面或被拦截而漏记。IP 只代表出口地址，无法单独证明多个账号归属同一人。
+日志和确认接口统一使用 `https://h3reader.ali.trih.top`。三个项目每次主动查询时另行直连 3h-reader 的 POST /public/bitable/{app_token}/query-log?table={logTable}，请求体仅含“期次”（act 的十进制字符串）、“项目”和“查询KEY”。服务端按期次、项目、查询 KEY 和实际来源 IP 去重，同一组合自首次记录起 24 小时内不重复写入。项目映射为 1 → ROK、2 → SAMO、3 → Pgame。恢复缓存、分页、展开详情和确认轮询不重复上报。日志失败不阻塞查询，浏览器上报可能因断网、关闭页面或被拦截而漏记。IP 只代表出口地址，无法单独证明多个账号归属同一人。
 
 3h-reader 记录服务端时间和来源 IP，不查询或写入 IP 归属地。使用反向代理时需设置 TRUSTED_PROXY_IPS，由可信代理覆盖 X-Real-IP，详见 3h-reader README。
 

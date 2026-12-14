@@ -22,6 +22,7 @@ try {
       if (new URL(url).pathname.endsWith("/query-log")) {
         const log = req.postDataJSON();
         assert.equal(log.项目, "SAMO");
+        assert.equal(log.期次, "67");
         assert.ok(/^0000[1-9]$/.test(log.查询KEY));
         const destination = new URL(url);
         assert.equal(destination.origin, "https://h3reader.ali.trih.top");

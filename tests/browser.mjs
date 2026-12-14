@@ -35,8 +35,8 @@ try {
       assert.equal(req.headers().authorization, undefined);
       if (new URL(req.url()).pathname.endsWith("/query-log")) {
         const body = req.postDataJSON();
-        assert.deepEqual(Object.keys(body).sort(), ["查询KEY", "项目"].sort());
-        logs.push([body.项目, body.查询KEY]);
+        assert.deepEqual(Object.keys(body).sort(), ["期次", "查询KEY", "项目"].sort());
+        logs.push([body.项目, body.期次, body.查询KEY]);
         return route.fulfill({ status: logs.length === 1 ? 503 : 204 });
       }
       assert.match(new URL(req.url()).pathname, /^\/public\/bitable\/[^/]+\/status$/);
@@ -110,7 +110,7 @@ try {
     assert.equal(await page.locator('.tata-meter-well > strong').count(), await page.locator('.tata-share').count());
     assert.equal(queriedProject, 3);
     assert.deepEqual(summaries, [{project_id:3, activity_period_id:30}]);
-    assert.deepEqual(logs, [["Pgame", "test-only"]]);
+    assert.deepEqual(logs, [["Pgame", "30", "test-only"]]);
     assert.equal(statusRequests.length, 0);
     assert.equal(await page.getByRole("button", { name: "确认数据" }).count(), 0);
     assert.equal(await page.locator('.tata-metric-grid .panel').filter({ hasText: '过审视频' }).locator('span').nth(1).innerText(), '2/3');
@@ -220,7 +220,7 @@ try {
     assert.equal(queriedProject, 1);
     await page.getByText("我的播放量占比", { exact:true }).waitFor();
     assert.deepEqual(summaries.filter(body => body.project_id === 1), [{project_id:1, activity_period_id:10}]);
-    assert.deepEqual(logs.at(-1), ["ROK", "rok-only"]);
+    assert.deepEqual(logs.at(-1), ["ROK", "10", "rok-only"]);
     assert.equal(statusRequests.length, 0);
     assert.equal(await page.getByRole("button", { name: "确认数据" }).count(), 0);
     await page.goto(new URL("/q?period=2&act=69", baseUrl).href);
@@ -242,7 +242,7 @@ try {
     assert.equal(samoRequests[0].postDataJSON().activity_period_id, 69);
     assert.deepEqual(samoRequests[0].postDataJSON().conditions, { key: "samo-test" });
     assert.equal(queriedProject, 2);
-    assert.deepEqual(logs.at(-1), ["SAMO", "samo-test"]);
+    assert.deepEqual(logs.at(-1), ["SAMO", "69", "samo-test"]);
     await page.getByRole("button", { name: "确认数据" }).waitFor();
     assert.deepEqual(statusRequests[0], {action: "query", 项目: "SAMO", 期次: "69", UID: "samo-test"});
     assert.equal(await page.getByText("2 / 3", { exact: true }).count(), 1);

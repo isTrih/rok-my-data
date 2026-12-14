@@ -91,7 +91,7 @@ export function QueryPage({ project }: { project: Project }) {
 
     setLoading(true);
     setBill(null);
-    logSearch(project.id, key);
+    logSearch(project.id, activityPeriodId, key);
     setLoadingStage("查询创作成果");
     if (!isTata) { setResult(null); setPhase("idle"); }
     setError(null);
