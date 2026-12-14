@@ -27,7 +27,7 @@ export default async function onRequest(context) {
   if (request.method !== method) return jsonError("请求方式不支持", 405);
   if (path === "/api/query-log") {
     if (context.waitUntil && request.headers.get("content-type")?.startsWith("application/json")) {
-      context.waitUntil(logQuery(request.eo, await request.text(), env));
+      context.waitUntil(logQuery(request.eo, await request.text()));
     }
     return new Response(null, {status: 204, headers: {"cache-control":"no-store"}});
   }

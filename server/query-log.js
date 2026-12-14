@@ -1,16 +1,14 @@
 // project_id comes from the page's period parameter, not the activity ID (act).
 const projects = new Map([[1, "ROK"], [2, "SAMO"], [3, "Pgame"]]);
 
-export async function logQuery(eo, body, env) {
-  const token = env.QUERY_LOG_APP_TOKEN;
-  const table = env.QUERY_LOG_TABLE_ID;
-  if (!token || !table) {
-    console.warn("Query log destination is not configured");
-    return;
-  }
-  const logUrl = `https://h3reader.trih.top/public/bitable/${encodeURIComponent(token)}?table=${encodeURIComponent(table)}`;
+export async function logQuery(eo, body) {
   let query;
   try { query = JSON.parse(body); } catch { return; }
+  const token = query?.app_token;
+  const table = query?.table;
+  const valid = value => typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
+  if (!valid(token) || !valid(table)) return;
+  const logUrl = `https://h3reader.trih.top/public/bitable/${token}?table=${table}`;
   const project = projects.get(query?.project_id);
   const key = query?.conditions?.key;
   if (!project || (query.offset ?? 0) !== 0 || typeof key !== "string" || !key.trim()) return;

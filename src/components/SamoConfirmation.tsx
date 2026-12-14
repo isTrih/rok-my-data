@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { confirmationUrl } from "../lib/bitable";
 import { request } from "../lib/api";
 
 type Action = "query" | "status" | "confirm";
@@ -16,7 +17,7 @@ export function SamoConfirmation({ snapshot }: { snapshot: { key: string; activi
     pending.current = action;
     setSaving(action === "confirm");
     try {
-      const { data: status } = await request<{ data: { confirmed: boolean; queried: boolean } }>("https://h3reader.trih.top/public/samo/status", {
+      const { data: status } = await request<{ data: { confirmed: boolean; queried: boolean } }>(confirmationUrl(), {
         action, 项目: "SAMO", 期次: String(snapshot.activityPeriodId), UID: snapshot.key,
       });
       if (!status?.queried || typeof status.confirmed !== "boolean" || (action === "confirm" && !status.confirmed)) throw new Error();

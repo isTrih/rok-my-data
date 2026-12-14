@@ -75,13 +75,6 @@ export async function searchSettlement(act: number, key: string): Promise<KocRes
   return data;
 }
 
-export function logSearch(project_id: number, key: string) {
-  void fetch("/api/query-log", {
-    method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
-    body: JSON.stringify({ project_id, conditions: { key } }),
-  }).catch(() => {});
-}
-
 /** 加权 ACU 低于门槛的用户直播 PV 汇总（大盘对比用）。 */
 export function fetchLivePvBelowAcu(activityPeriodId: number) {
   return request<BelowThresholdResponse>("/api/v1/queries/v2/audit-extra/live-pv/weighted-acu-below", {

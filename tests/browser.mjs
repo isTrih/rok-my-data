@@ -26,7 +26,7 @@ try {
     let holdPools = true;
     let releaseSearch;
     let releasePools;
-    await page.route("https://h3reader.trih.top/public/samo/status", route => route.fulfill({ json: {data:{queried:true,confirmed:false}} }));
+    await page.route("https://h3reader.trih.top/public/bitable/*/samo/status?table=*", route => route.fulfill({ json: {data:{queried:true,confirmed:false}} }));
     await page.route("**/api/**", async route => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith("projects")) return mode === "period-error" ? route.fulfill({ status: 502, json: { message: "failed" } }) : route.fulfill({ json: periods });

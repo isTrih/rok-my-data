@@ -33,7 +33,7 @@ try {
         detailCalls++;
         return live ? route.fulfill({status:404,json:{code:"not_found"}}) : route.fulfill({json:{ok:true,videos:{data:[{author_name:"万龙测试创作者",audit_result:"审核通过",latest_metric:{play_count:123}}],meta:{total:1}}}});
       }
-      if(!url.endsWith("/public/samo/status")) return route.continue();
+      if(!url.includes("/samo/status?table=")) return route.continue();
       const {action,UID,项目,期次}=req.postDataJSON();
       assert.equal(项目,"SAMO");assert.equal(期次,"67");assert.ok(!req.headers().authorization);
       actions.push(action);

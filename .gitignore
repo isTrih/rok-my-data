@@ -35,3 +35,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 openapi.local.json
 artifacts/
+
+# Local browser configuration for the public form
+src/bitable.local.json

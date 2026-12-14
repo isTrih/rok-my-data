@@ -1,5 +1,6 @@
 import { SamoView, type SamoBill } from "./components/SamoView";
-import { logSearch, searchSettlement } from "./lib/api";
+import { searchSettlement } from "./lib/api";
+import { logSearch } from "./lib/bitable";
 import { Unavailable } from "./components/Unavailable";
 import type { Project } from "./lib/projects";
 import { activityFromSearch } from "./lib/projects";
