@@ -1,10 +1,12 @@
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
 import { preview } from "vite";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
 const server = await preview({ preview: { port: 4187, host: "127.0.0.1" } });
 await mkdir("artifacts",{recursive:true});
+const config = JSON.parse(await readFile(new URL("../src/bitable.json", import.meta.url), "utf8"));
+const local = JSON.parse(await readFile(new URL("../src/bitable.local.json", import.meta.url), "utf8").catch(() => "{}"));
 let browser;
 try {
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge", headless: true });
@@ -13,10 +15,17 @@ try {
     page.setDefaultTimeout(5000);
     let confirmed = false, logs = 0, detailCalls = 0, fail = true;
     const actions = [];
+    let requestApp;
     await page.route("**/*", route => {
       const req=route.request(), url = req.url();
       if (url.endsWith("/projects")) return route.fulfill({ json: [{ project_id: 2, activity_period_id: 67, period: "万龙11月18期" }] });
-      if (url.endsWith("/query-log")) { logs++; return route.fulfill({status:204}); }
+      if (url.endsWith("/query-log")) {
+        const log = req.postDataJSON();
+        assert.ok(log.app_token && log.table === (local.logTable ?? config.logTable));
+        requestApp = log.app_token;
+        logs++;
+        return route.fulfill({status:204});
+      }
       if (url.endsWith("/search")) {
         const {project_id,activity_period_id,conditions}=req.postDataJSON();
         assert.equal(project_id,2);assert.equal(activity_period_id,67);assert.ok(!req.headers().authorization);
@@ -34,6 +43,9 @@ try {
         return live ? route.fulfill({status:404,json:{code:"not_found"}}) : route.fulfill({json:{ok:true,videos:{data:[{author_name:"万龙测试创作者",audit_result:"审核通过",latest_metric:{play_count:123}}],meta:{total:1}}}});
       }
       if(!url.includes("/samo/status?table=")) return route.continue();
+      const destination = new URL(url);
+      assert.ok(destination.searchParams.get("table") === (local.confirmationTable ?? config.confirmationTable));
+      assert.ok(decodeURIComponent(destination.pathname.split("/")[3]) === requestApp);
       const {action,UID,项目,期次}=req.postDataJSON();
       assert.equal(项目,"SAMO");assert.equal(期次,"67");assert.ok(!req.headers().authorization);
       actions.push(action);

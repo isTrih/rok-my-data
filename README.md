@@ -92,10 +92,10 @@ npm run test:browser
 
 11 月第 18 期入口为 /q?period=2&act=67。浏览器免认证直连 autoxingtu.api.ali.trih.top 的 /api/v1/queries/v2/koc/search，一次读取结算和特殊处理两张表。合计以原表为准，分项按非零值列出，有明确不含手续费的同名字段时优先取该值。直播 PV、ACU、时长、排名、视频播放等放在折叠详情。展开后才请求 /api/v1/queries/v2/audit-extra/search，若结算和特殊处理都为空，则直接查询原始明细以支持历史期次。
 
-确认表 需要五个文本字段：期次（act 的十进制文本）、项目（SAMO）、UID（活动发放的原始 key）、已查询、已确认。首次查询写入已查询为“是”，已确认留空。确认只更新匹配行。重复匹配时停止写入，需先合并重复行。
+确认表需要五个文本字段：期次（act 的十进制文本）、项目（SAMO）、UID（活动发放的原始 key）、已查询、已确认。首次查询写入已查询为“是”，已确认留空。确认只更新匹配行。重复匹配时停止写入，需先合并重复行。
 
-- 部署 3h-reader 的 POST /public/bitable/{app_token}/samo/status?table={table_id}。请求体包含 action（query、status、confirm）、期次、项目和 UID，不带 token。应用须有读取、新增、编辑和订阅变更的权限。PUBLIC_WRITE_APP_TOKENS 只有一个应用时自动使用它，有多个时通过 SAMO_APP_TOKEN 选择其中一个。SAMO_STATUS_TABLE_ID 仅授权一张确认表。应用或表不匹配时拒绝操作。确认表禁止通用匿名新增。
+- 部署 3h-reader 的 POST /public/bitable/{app_token}/samo/status?table={table_id}。请求体包含 action（query、status、confirm）、期次、项目和 UID，不带 token。应用须有读取、新增、编辑和订阅变更的权限。多维表格 ID 和确认子表 ID 由浏览器指定。服务端只沿用 PUBLIC_WRITE_APP_TOKENS 多维表格白名单并校验飞书表结构，不需要配置专用应用和确认表变量。飞书应用还需有读取字段列表的权限。确认表只保留上述五个可编辑文本列，可以另带自动编号、创建和修改人、时间等系统列。
 - 持有 UID 的人可以提交确认。确认状态只表明收到提交，不能证明操作者身份。飞书变更事件立即使对应表缓存失效，状态缓存最长 30 秒，确认前重新查表。单进程按表加锁，多实例时需额外处理跨实例并发新增。
 - 在桌面和微信内置浏览器中，主动查询时单独 POST /api/query-log。EdgeOne 读取 request.eo.clientIp 和 geo，页面不提交 IP。仅记录公网出口，代理和共享网络会影响判断。本地 Vite 缺少 eo 元数据，不模拟线上日志写入。
 - 在上游允许实际站点来源的 POST、OPTIONS 和 Content-Type 请求头。确认服务须可通过 HTTPS 访问。页面每 15 秒以及恢复可见、恢复网络、pageshow 时同步状态。
-- 前端直接读取 src/bitable.json 中的两张表 ID。应用标识依次从 src/bitable.local.json 的 appToken、src/bitable.json 的 appToken 和构建变量 VITE_BITABLE_APP_TOKEN 读取。未配置时跳过日志并停用确认，其他查询仍可用。上述标识在构建后对访客可见，不可填入上游认证或写入密钥。
+- 前端 src/bitable.json 的 appToken 是飞书多维表格的唯一标识（Base ID），对应飞书 API 的 app_token。confirmationTable 和 logTable 分别是确认表和日志表的子表 ID（table_id）。这三个值只用于定位表格，飞书 API 的访问凭证由服务端独立管理。两张表必须不同。appToken 为空时依次读取本地 src/bitable.local.json 和前端构建变量 VITE_BITABLE_APP_TOKEN。本地 JSON 可覆盖两个表 ID。未配置时跳过日志并停用确认，其他查询仍可用。上述标识在构建后对访客可见，不可填入上游认证或写入密钥。
