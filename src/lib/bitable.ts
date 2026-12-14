@@ -1,12 +1,8 @@
-interface BitableConfig {
-  appToken: string;
-  logTable: string;
-  confirmationTable: string;
-}
+import tables from "../bitable.json";
 
 // Only public form identifiers belong here. Never include upstream auth or a write token.
-const files = import.meta.glob<BitableConfig>("../bitable.local.json", { eager: true, import: "default" });
-const config = Object.values(files)[0];
+const files = import.meta.glob<{ appToken: string }>("../bitable.local.json", { eager: true, import: "default" });
+const config = { ...tables, appToken: Object.values(files)[0]?.appToken || tables.appToken || import.meta.env.VITE_BITABLE_APP_TOKEN };
 
 export function confirmationUrl() {
   if (!config?.appToken || !config.confirmationTable) throw new Error("未配置确认表");

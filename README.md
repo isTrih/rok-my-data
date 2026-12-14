@@ -98,4 +98,4 @@ npm run test:browser
 - 持有 UID 的人可以提交确认。确认状态只表明收到提交，不能证明操作者身份。飞书变更事件立即使对应表缓存失效，状态缓存最长 30 秒，确认前重新查表。单进程按表加锁，多实例时需额外处理跨实例并发新增。
 - 在桌面和微信内置浏览器中，主动查询时单独 POST /api/query-log。EdgeOne 读取 request.eo.clientIp 和 geo，页面不提交 IP。仅记录公网出口，代理和共享网络会影响判断。本地 Vite 缺少 eo 元数据，不模拟线上日志写入。
 - 在上游允许实际站点来源的 POST、OPTIONS 和 Content-Type 请求头。确认服务须可通过 HTTPS 访问。页面每 15 秒以及恢复可见、恢复网络、pageshow 时同步状态。
-- 构建时读取 src/bitable.local.json，格式参见 src/bitable.example.json。应用和两张表的标识会进入浏览器代码，所有访客均能查看。该文件不提交 Git，不可填入登录凭证或写入密钥。未提供文件时跳过日志并停用确认，其他查询仍可用。
+- 前端直接读取 src/bitable.json 中的两张表 ID。应用标识依次从 src/bitable.local.json 的 appToken、src/bitable.json 的 appToken 和构建变量 VITE_BITABLE_APP_TOKEN 读取。未配置时跳过日志并停用确认，其他查询仍可用。上述标识在构建后对访客可见，不可填入上游认证或写入密钥。
