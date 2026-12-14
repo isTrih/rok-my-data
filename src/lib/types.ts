@@ -73,3 +73,13 @@ export interface BelowThresholdResponse {
     total_play_count?: number;
   };
 }
+
+export interface KocRow {
+  koc_uid: string;
+  content: Record<string, unknown>;
+}
+export interface KocResponse {
+  activity_period_id: number;
+  settlements: KocRow[];
+  special_handlings: KocRow[];
+}

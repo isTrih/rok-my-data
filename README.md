@@ -1,6 +1,6 @@
 # 活动数据查询
 
-React + Vite + TypeScript 前端，使用 EdgeOne Edge Function 代理上游接口。
+React + Vite + TypeScript 前端。浏览器直接请求作品和结算接口，期次列表和活动汇总保留 EdgeOne 代理。
 
 ## 查询入口
 
@@ -19,7 +19,7 @@ npm install
 npm run dev -- --host 127.0.0.1
 ```
 
-浏览器打开 `http://localhost:3000/q?period=3&act=61`。本地 Vite 已代理 `/api` 到同一份 Edge Function，支持真实数据查询。
+本地 Vite 的同源 /api 请求使用同一份 Edge Function。公开查询接口需要在上游 CORS 白名单中允许对应的开发和生产来源（含协议与端口）。
 
 在根目录 `.env` 中设置 `auth=<令牌>`，仅填写令牌本身，不带 `Bearer`。`.env` 被 Git 忽略。该变量仅在服务端读取，严禁改为 `VITE_auth`。修改 `.env` 后 Vite 会重新加载；若没有生效，重启开发服务。`.env.example` 不含凭据。
 
@@ -87,3 +87,15 @@ npm run test:browser
 ## 最新指标查询（2026-10-26）
 
 已核对线上 OpenAPI：个人 `audit-extra/search` 本来只返回最新视频指标与当前直播行；活动汇总的 `videos/with-metrics` 现明确传 `metrics_mode=latest`，每个视频只取最后一条快照，不再取分日历史。分页仍按视频，最新累计量及排名口径不变。只读抽查3条视频，历史模式各25条快照、最新模式各1条，最新累计播放量一致。直播日历仍从每场直播的开始时间与时长计算，不调用历史快照接口。
+
+## 万龙觉醒结算与确认
+
+11 月第 18 期入口为 /q?period=2&act=67。浏览器免认证直连 autoxingtu.api.ali.trih.top 的 /api/v1/queries/v2/koc/search，一次读取结算和特殊处理两张表。合计以原表为准，分项按非零值列出，有明确不含手续费的同名字段时优先取该值。直播 PV、ACU、时长、排名、视频播放等放在折叠详情。展开后才请求 /api/v1/queries/v2/audit-extra/search，若结算和特殊处理都为空，则直接查询原始明细以支持历史期次。
+
+确认表 tblchJk8nj6q486L 需要五个文本字段：期次（act 的十进制文本）、项目（SAMO）、UID（活动发放的原始 key）、已查询、已确认。首次查询写入已查询为“是”，已确认留空。确认只更新匹配行。重复匹配时停止写入，需先合并重复行。
+
+- 部署 3h-reader 的 POST /public/samo/status。请求体包含 action（query、status、confirm）、期次、项目和 UID，不带 token。应用须有读取、新增、编辑和订阅变更的权限。PUBLIC_WRITE_APP_TOKENS 只有一个应用时自动使用它，有多个时通过 SAMO_APP_TOKEN 选择其中一个。确认表禁止通用匿名新增。
+- 持有 UID 的人可以提交确认。确认状态只表明收到提交，不能证明操作者身份。飞书变更事件立即使对应表缓存失效，状态缓存最长 30 秒，确认前重新查表。单进程按表加锁，多实例时需额外处理跨实例并发新增。
+- 在桌面和微信内置浏览器中，主动查询时单独 POST /api/query-log。EdgeOne 读取 request.eo.clientIp 和 geo，页面不提交 IP。仅记录公网出口，代理和共享网络会影响判断。本地 Vite 缺少 eo 元数据，不模拟线上日志写入。
+- 在上游允许实际站点来源的 POST、OPTIONS 和 Content-Type 请求头。确认服务须可通过 HTTPS 访问。页面每 15 秒以及恢复可见、恢复网络、pageshow 时同步状态。
+- 在 EdgeOne 服务端设置 QUERY_LOG_APP_TOKEN 和 QUERY_LOG_TABLE_ID，分别对应 IP 日志的多维表格与子表。缺少任一配置时跳过日志写入，查询和确认不受影响。

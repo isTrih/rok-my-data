@@ -26,6 +26,7 @@ try {
     let holdPools = true;
     let releaseSearch;
     let releasePools;
+    await page.route("https://h3reader.trih.top/public/samo/status", route => route.fulfill({ json: {data:{queried:true,confirmed:false}} }));
     await page.route("**/api/**", async route => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith("projects")) return mode === "period-error" ? route.fulfill({ status: 502, json: { message: "failed" } }) : route.fulfill({ json: periods });
@@ -33,6 +34,7 @@ try {
         if (holdPools) await new Promise(resolve => { releasePools = resolve; });
         return mode === "pool-error" ? route.fulfill({ status: 502, json: { message: "failed" } }) : route.fulfill({ json: pools });
       }
+      if (path.endsWith("/koc/search")) return route.fulfill({ json: { activity_period_id:69, settlements:[], special_handlings:[] } });
       if (path.endsWith("/search")) {
         if (holdSearch) await new Promise(resolve => { releaseSearch = resolve; });
         queriedProject = route.request().postDataJSON().project_id;
@@ -190,16 +192,17 @@ try {
     await page.getByText("直播数据", { exact: true }).waitFor();
     assert.equal(queriedProject, 1);
     await page.goto(new URL("/q?period=2&act=69", baseUrl).href);
-    await page.getByRole("heading", { name: "创作者数据查询" }).waitFor();
+    await page.getByRole("heading", { name: "创作者结算查询" }).waitFor();
     const uidField = page.getByRole("textbox", { name: "创作者UID", exact: true });
     assert.equal(await uidField.inputValue(), "");
     assert.equal(await uidField.getAttribute("placeholder"), "请输入创作者UID");
     await page.locator(".samo-hero img").evaluate(img => img.decode());
     await page.screenshot({ path: "artifacts/samo-entry-" + width + ".png" });
     const samoRequests = [];
-    page.on("request", req => { if (req.method() === "POST") samoRequests.push(req); });
+    page.on("request", req => { if (req.url().endsWith("/audit-extra/search")) samoRequests.push(req); });
     await uidField.fill("samo-test");
     await page.getByRole("button", { name: "立即查询" }).click();
+    await page.getByText("视频与直播详情").click();
     await page.getByRole("heading", { name: "视频数据" }).waitFor();
     await page.getByRole("heading", { name: "直播数据" }).waitFor();
     assert.deepEqual(samoRequests.map(req => new URL(req.url()).pathname), ["/api/v1/queries/v2/audit-extra/search"]);
@@ -209,6 +212,7 @@ try {
     assert.equal(await page.getByText("2 / 3", { exact: true }).count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: "artifacts/samo-results-" + width + ".png", fullPage: true });
+    await page.getByText("重新查询", {exact:false}).click();
     mode = "empty";
     await page.getByRole("button", { name: "立即查询" }).click();
     await page.getByText("该期未查到记录，请核对创作者UID和活动期次。").waitFor();

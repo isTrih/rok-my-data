@@ -1,4 +1,5 @@
-import { SamoView } from "./components/SamoView";
+import { SamoView, type SamoBill } from "./components/SamoView";
+import { logSearch, searchSettlement } from "./lib/api";
 import { Unavailable } from "./components/Unavailable";
 import type { Project } from "./lib/projects";
 import { activityFromSearch } from "./lib/projects";
@@ -35,6 +36,7 @@ export function QueryPage({ project }: { project: Project }) {
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<QueryResult | null>(null);
+  const [bill, setBill] = useState<SamoBill | null>(null);
   const [previous, setPrevious] = useState<QuerySnapshot | null>(null);
   const [grown, setGrown] = useState<TrackedMetric[]>([]);
   const [pools, setPools] = useState<PoolTotals>({ playPool: null, livePvPool: null });
@@ -88,6 +90,8 @@ export function QueryPage({ project }: { project: Project }) {
     if (!key || activityPeriodId === null || loading) return;
 
     setLoading(true);
+    setBill(null);
+    logSearch(project.id, key);
     setLoadingStage("查询创作成果");
     if (!isTata) { setResult(null); setPhase("idle"); }
     setError(null);
@@ -97,8 +101,20 @@ export function QueryPage({ project }: { project: Project }) {
     setPools({ playPool: null, livePvPool: null });
 
     try {
-      const response = await searchByKey(activityPeriodId, key, project.id);
       const period = periods.find(item => item.activity_period_id === activityPeriodId)?.period ?? "";
+      if (isSamo) {
+        const context = { key, activityPeriodId, period };
+        const data = await searchSettlement(activityPeriodId, key);
+        const details = data.settlements.length || data.special_handlings.length
+          ? null : buildResult(await searchByKey(activityPeriodId, key, 2), context);
+        if (details?.empty) { setPhase("empty"); return; }
+        const name = data.settlements[0]?.content["作者名称"] ?? details?.videos[0]?.author_name ?? details?.lives[0]?.anchor_name;
+        if (typeof name === "string" && name.trim()) setSavedCreators(saveCreator({ name, key }, 2));
+        setBill({ ...context, data, details });
+        setPhase("result");
+        return;
+      }
+      const response = await searchByKey(activityPeriodId, key, project.id);
       const next = buildResult(response, { key, activityPeriodId, period });
 
       if (next.empty) {
@@ -111,12 +127,6 @@ export function QueryPage({ project }: { project: Project }) {
       const creatorName = next.videos.map(video => video.author_name).find(name => name?.trim())
         ?? next.lives.map(live => live.anchor_name).find(name => name?.trim());
       if (creatorName) setSavedCreators(saveCreator({ name: creatorName, key }, project.id));
-
-      if (isSamo) {
-        setResult(next);
-        setPhase("result");
-        return;
-      }
 
       // 首次查询没有缓存，按全 0 处理，因此任何数据都会触发增长反馈。
       const cachedSnapshot = loadSnapshot(key, activityPeriodId, project.id);
@@ -167,6 +177,7 @@ export function QueryPage({ project }: { project: Project }) {
   if (periodsLoading) return <main className="project-home" role="status" aria-label="正在验证链接" />;
 
   const form = (
+    <>
     <Form
       value={keyword}
       savedCreators={savedCreators}
@@ -178,15 +189,19 @@ export function QueryPage({ project }: { project: Project }) {
       loading={loading}
       onValueChange={setKeyword}
       onPeriodChange={id => {
-        setActivityPeriodId(id); setResult(null); setPhase("idle"); setTataPools(null); setError(null);
+        setActivityPeriodId(id); setResult(null); setBill(null); setPhase("idle"); setTataPools(null); setError(null);
         const url = new URL(window.location.href);
         url.searchParams.set("act", String(id));
         window.history.replaceState(null, "", url);
       }}
       onSubmit={runQuery}
     />
+    <p className="mt-3 text-center text-xs leading-relaxed">
+      为核查多账号使用情况，查询时将记录时间、IP 地址及归属地、查询标识和项目。
+    </p>
+    </>
   );
-  if (isSamo) return <SamoView form={form} error={error} result={result} empty={phase === "empty" && !loading && !error} />;
+  if (isSamo) return <SamoView form={form} error={error} bill={bill} onBack={() => { setBill(null); setPhase("idle"); }} empty={phase === "empty" && !loading && !error} />;
 
   return (
     <main className={`mx-auto w-full max-w-3xl px-3 py-5 sm:px-5 sm:py-8 ${isTata ? "tata-page" : ""}`}>
